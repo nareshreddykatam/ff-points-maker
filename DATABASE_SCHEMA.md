@@ -22,6 +22,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000600` adds approval metadata, transactional qualification snapshots and correction resolutions. Qualification locks the tournament and affected groups, requires all latest submitted matches approved and returns the original snapshot on retry.
 
+## Phase 7 poster migration
+
+`20261126000700` adds immutable template versions, per-account grants and an export RPC that checks both template and tenant access. Public templates are currently available to signed-in users. Assets are private and short-lived signed URLs are generated only after access checks.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

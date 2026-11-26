@@ -284,6 +284,30 @@ export default async function GroupResults({
         rows={matchStandings.data ?? []}
       />
       <Standings title="Group standings" rows={standings.data ?? []} />
+      {can("download_tables") && (
+        <div className="flex flex-wrap gap-3">
+          <Link
+            className="action"
+            href={`/workspace/posters/${id}?kind=match&group=${group}&match=${match}`}
+          >
+            Match poster
+          </Link>
+          <Link
+            className="action"
+            href={`/workspace/posters/${id}?kind=overall&group=${group}`}
+          >
+            Group poster
+          </Link>
+          {run.data && (
+            <Link
+              className="action"
+              href={`/workspace/posters/${id}?kind=qualification&group=${group}`}
+            >
+              Qualification poster
+            </Link>
+          )}
+        </div>
+      )}
       {groupInfo.data.qualifiers > 0 && (
         <section className="panel space-y-4">
           <h2 className="text-xl font-bold">

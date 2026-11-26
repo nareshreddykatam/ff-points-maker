@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
-import { tournamentAction } from "../actions";
+import { tournamentAction, uploadTournamentLogo } from "../actions";
 import { ImportPreview } from "./import-preview";
 
 function Payment({ value = "not_applicable" }: { value?: string }) {
@@ -136,6 +136,38 @@ export default async function Tournament({
             : detail ||
               "The operation failed. Check inputs, permissions and group capacity."}
         </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {can("download_tables") && (
+          <Link className="action" href={`/workspace/posters/${id}?kind=slots`}>
+            Group slot poster
+          </Link>
+        )}
+        {can("download_tables") && (
+          <Link
+            className="action"
+            href={`/workspace/posters/${id}?kind=overall`}
+          >
+            Overall poster
+          </Link>
+        )}
+      </div>
+      {can("manage_events") && (
+        <form
+          className="panel flex flex-wrap items-end gap-4"
+          action={uploadTournamentLogo.bind(null, id)}
+        >
+          <label>
+            Tournament logo
+            <input
+              type="file"
+              name="logo"
+              accept="image/png,image/jpeg,image/webp"
+              required
+            />
+          </label>
+          <button className="action">Upload logo</button>
+        </form>
       )}
       <section className="panel">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

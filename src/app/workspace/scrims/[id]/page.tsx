@@ -185,6 +185,17 @@ export default async function Scrim({
         rows={individual.data ?? []}
       />
       <Standings title="Overall standings" rows={overall.data ?? []} />
+      <div className="flex flex-wrap gap-3">
+        <Link
+          className="action"
+          href={`/workspace/posters/${id}?kind=match&group=${groupId}&match=${match}`}
+        >
+          Match poster
+        </Link>
+        <Link className="action" href={`/workspace/posters/${id}?kind=overall`}>
+          Overall poster
+        </Link>
+      </div>
       <details className="panel">
         <summary className="cursor-pointer font-bold">Revision history</summary>
         {revisions.data.length ? (

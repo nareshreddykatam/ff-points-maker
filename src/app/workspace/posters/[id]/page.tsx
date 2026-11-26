@@ -1,0 +1,141 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PosterCanvas, type PosterData } from "@/components/poster-canvas";
+import { requireSession } from "@/lib/auth/session";
+import { uuidPattern } from "@/lib/events/input";
+
+export default async function Poster({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    template?: string;
+    kind?: string;
+    group?: string;
+    match?: string;
+  }>;
+}) {
+  const { id } = await params;
+  const options = await searchParams;
+  const { client } = await requireSession();
+  if (!uuidPattern.test(id)) notFound();
+  const [events, templates] = await Promise.all([
+    client.from("events").select("name,kind").eq("id", id).maybeSingle(),
+    client.from("poster_templates").select("id,name,version").order("name"),
+  ]);
+  if (!events.data) notFound();
+  const template =
+    options.template && uuidPattern.test(options.template)
+      ? options.template
+      : templates.data?.[0]?.id;
+  const kind = ["overall", "match", "qualification", "slots"].includes(
+    options.kind ?? "",
+  )
+    ? options.kind!
+    : "overall";
+  const group =
+    options.group && uuidPattern.test(options.group) ? options.group : null;
+  const match = Number(options.match);
+  const output = template
+    ? await client.rpc("poster_payload", {
+        target: id,
+        template,
+        poster_type: kind,
+        target_group: group,
+        match_no: Number.isInteger(match) && match > 0 ? match : null,
+      })
+    : null;
+  let data: PosterData | null = null;
+  if (output?.data) {
+    const raw = output.data;
+    const sign = async (path: string | undefined, bucket: string) =>
+      path
+        ? (await client.storage.from(bucket).createSignedUrl(path, 600)).data
+            ?.signedUrl
+        : undefined;
+    const refs: Record<string, string> = {
+      ...raw.team_logos,
+      event: raw.event_logo,
+      organisation: raw.organisation_logo,
+    };
+    const logos = Object.fromEntries(
+      (
+        await Promise.all(
+          Object.entries(refs)
+            .filter(([, path]) => Boolean(path))
+            .map(
+              async ([key, path]) =>
+                [
+                  key,
+                  await sign(
+                    path,
+                    key === "organisation"
+                      ? "organisation-branding"
+                      : "event-branding",
+                  ),
+                ] as const,
+            ),
+        )
+      ).filter((entry): entry is readonly [string, string] =>
+        Boolean(entry[1]),
+      ),
+    );
+    data = {
+      ...raw,
+      logos,
+      backgroundUrl: await sign(
+        raw.design.background_path,
+        "restricted-template-assets",
+      ),
+      sponsorUrl: await sign(
+        raw.design.sponsor_path,
+        "restricted-template-assets",
+      ),
+    };
+  }
+  const back =
+    events.data.kind === "scrim"
+      ? `/workspace/scrims/${id}`
+      : group
+        ? `/workspace/tournaments/${id}/${group}`
+        : `/workspace/tournaments/${id}`;
+  return (
+    <div className="space-y-5">
+      <Link className="text-lime-300 underline" href={back}>
+        {events.data.name}
+      </Link>
+      <h1 className="text-4xl font-black tracking-tight">Poster studio</h1>
+      <form className="panel flex flex-wrap items-end gap-4">
+        <input type="hidden" name="kind" value={kind} />
+        {group && <input type="hidden" name="group" value={group} />}
+        {options.match && (
+          <input type="hidden" name="match" value={options.match} />
+        )}
+        <label>
+          Template
+          <select name="template" defaultValue={template}>
+            {templates.data?.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · v{item.version}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="action">Load template</button>
+      </form>
+      {data ? (
+        <PosterCanvas
+          key={`${template}-${data.version}`}
+          data={data}
+          kind={kind}
+        />
+      ) : (
+        <p className="panel" role="alert">
+          This poster is unavailable. Check permissions, template access and
+          whether results are ready.
+        </p>
+      )}
+    </div>
+  );
+}

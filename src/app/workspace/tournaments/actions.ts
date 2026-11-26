@@ -39,6 +39,29 @@ export async function createTournament(form: FormData) {
   redirect(error ? base + "?notice=failed" : `${base}/${data}`);
 }
 
+export async function uploadTournamentLogo(id: string, form: FormData) {
+  const { client } = await requireSession();
+  const path = `${base}/${id}`;
+  const image = form.get("logo");
+  if (
+    !(image instanceof File) ||
+    !image.size ||
+    image.size > 2097152 ||
+    !["image/png", "image/jpeg", "image/webp"].includes(image.type)
+  )
+    redirect(path + "?notice=invalid");
+  const object = `${id}/branding/${crypto.randomUUID()}`;
+  const upload = await client.storage
+    .from("event-branding")
+    .upload(object, image, { contentType: image.type });
+  if (upload.error) redirect(path + "?notice=failed");
+  const { error } = await client.rpc("set_event_logo", {
+    target: id,
+    object_path: object,
+  });
+  redirect(path + "?notice=" + (error ? "failed" : "saved"));
+}
+
 export async function tournamentAction(
   id: string,
   operation: string,
