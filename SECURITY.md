@@ -4,6 +4,8 @@
 
 The local launcher requires explicit opt-in, Next.js development mode and the numeric loopback host. Requests use genuine Supabase sessions belonging to three synthetic identities. Demo passwords remain server-side. The role switch accepts same-origin POST requests and sets an HttpOnly role preference. Production rejects demo sessions and disables the switch.
 
+The normal workspace role switch accepts owner and staff only. The separate admin demo route uses its own path-scoped session and requires the existing platform role check on every protected page and mutation. The PNG attachment endpoint requires a same-origin request and revalidates both export and template permissions.
+
 Demo admin powers are limited in PostgreSQL to demo users, organisations, audit records and templates. Demo users cannot join normal organisations through invitations, and normal users cannot redeem demo invitations or access demo templates. The account is separate from the platform Super Admin provisioning below.
 
 ## Initial Super Admin

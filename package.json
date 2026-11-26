@@ -18,13 +18,14 @@
     "test": "node --test",
     "test:cloud": "node --env-file=.env.local --test scripts/check-cloud.mjs",
     "test:browser": "node scripts/check-browser.mjs",
-    "test:browser:demo": "node scripts/check-demo.mjs",
+    "test:browser:demo": "node scripts/check-v2.mjs",
     "test:browser:signed-in": "node --env-file=.env.local scripts/check-signed-in.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
     "fflate": "0.8.3",
+    "lucide-react": "1.81.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

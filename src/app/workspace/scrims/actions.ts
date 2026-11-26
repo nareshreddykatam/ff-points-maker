@@ -49,6 +49,41 @@ export async function createScrim(organisation: string | null, form: FormData) {
     ? await client.rpc("create_org_scrim", { ...input, target: organisation })
     : await client.rpc("create_scrim", input);
   if (error || !data) redirect(home + "?notice=failed");
+  const logos = teams
+    .map((team, index) => ({ team, file: form.get(`logo-${index}`) }))
+    .filter((entry) => entry.file instanceof File && entry.file.size > 0);
+  let logoFailed = false;
+  if (logos.length) {
+    const roster = await client
+      .from("event_teams")
+      .select("id,name")
+      .eq("event_id", data);
+    for (const { team, file } of logos) {
+      const id = roster.data?.find((row) => row.name === team)?.id;
+      if (
+        !id ||
+        !(file instanceof File) ||
+        file.size > 2097152 ||
+        !allowedImages.has(file.type)
+      ) {
+        logoFailed = true;
+        continue;
+      }
+      const path = `${data}/teams/${id}/${crypto.randomUUID()}`;
+      const upload = await client.storage
+        .from("event-branding")
+        .upload(path, file, { contentType: file.type });
+      const stored = upload.error
+        ? upload
+        : await client.rpc("set_team_logo", {
+            event: data,
+            team: id,
+            object_path: path,
+          });
+      if (stored.error) logoFailed = true;
+    }
+  }
+  if (logoFailed) redirect(`${home}/${data}?notice=team-error`);
   redirect(`${home}/${data}`);
 }
 

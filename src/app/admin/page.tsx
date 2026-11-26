@@ -118,7 +118,7 @@ export default async function Admin({
 }: {
   searchParams: Promise<{ page?: string; notice?: string }>;
 }) {
-  const { client, demoRole } = await requireSession();
+  const { client } = await requireSession();
   const { page, notice } = await searchParams;
   const candidate = Number(page ?? 1);
   const current =
@@ -128,18 +128,7 @@ export default async function Admin({
   const { data, error } = await client.rpc("platform_overview", {
     page_no: current,
   });
-  if (error?.code === "42501") {
-    if (demoRole)
-      return (
-        <section className="panel max-w-xl">
-          <h1 className="text-2xl font-black">Platform access restricted</h1>
-          <p className="mt-3 text-zinc-300">
-            Switch to the Super Admin demo role to open this page.
-          </p>
-        </section>
-      );
-    notFound();
-  }
+  if (error?.code === "42501") notFound();
   if (error || !data) throw Error("Platform overview unavailable.");
   const { users, organisations, activity, templates } = data as {
     users: Account[];
@@ -148,7 +137,7 @@ export default async function Admin({
     templates: Template[];
   };
   return (
-    <div className="space-y-6">
+    <div id="overview" className="space-y-6">
       <h1 className="text-4xl font-black tracking-tight">
         Platform administration
       </h1>
@@ -160,7 +149,7 @@ export default async function Admin({
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="panel">
+        <section id="users" className="panel">
           <h2 className="mb-3 text-xl font-bold">Registered users</h2>
           {!users.length ? (
             <p>No users on this page.</p>
@@ -175,7 +164,7 @@ export default async function Admin({
             </ul>
           )}
         </section>
-        <section className="panel">
+        <section id="organisations" className="panel">
           <h2 className="mb-3 text-xl font-bold">Organisations</h2>
           {!organisations.length ? (
             <p>No organisations on this page.</p>
@@ -193,7 +182,7 @@ export default async function Admin({
         <TemplateFields />
         <button className="action justify-self-start">Create template</button>
       </form>
-      <section className="panel space-y-4">
+      <section id="templates" className="panel space-y-4">
         <h2 className="text-xl font-bold">Manage templates</h2>
         {templates.map((template) => (
           <details className="border-t border-zinc-800 pt-4" key={template.id}>
@@ -263,7 +252,7 @@ export default async function Admin({
           </details>
         ))}
       </section>
-      <section className="panel">
+      <section id="audit" className="panel">
         <h2 className="mb-3 text-xl font-bold">Platform activity</h2>
         {!activity.length ? (
           <p>No platform changes on this page.</p>

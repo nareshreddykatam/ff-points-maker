@@ -25,6 +25,12 @@ The 72-team test uses six qualifying groups of 12 and three destination groups. 
 
 ## Browser
 
+### V2 browser runs
+
+Start the local demo and run `npm run test:browser:demo`. Set `BROWSER_ARTIFACT_DIR` to an external path to capture the requested screenshots. The script uses Chromium and validates the 360, 390, 430, 768 and 1440 px layouts. It generates fixtures in the demo workspace.
+
+For manual PNG acceptance, open a submitted event, select **Overall poster**, and press **Download PNG**. Check the browser's Downloads list and open the saved, descriptively named PNG. Verify landscape at 1920 × 1080, portrait at 1080 × 1920 and square at 1080 × 1080. Repeat in Firefox or a mobile browser where available. On a compatible mobile device, tap **Share image** and confirm the PNG appears in the native share sheet. **Open image preview** is the fallback when native sharing or saving is unavailable.
+
 Run `npm run test:browser:demo` against the local server started with `npm run dev:demo`. The script uses the sidebar role switch and creates synthetic tournaments, scrims and templates in the demo realm. It verifies the XLSX export by parsing the response and inspects the PNG produced by the download button. The test does not require Google credentials.
 
 Start the production build on loopback and run `npm run test:browser` with Chrome available. Set `BROWSER_EXECUTABLE` to use a specific installed browser, `APP_ORIGIN` to match the running server if needed and `BROWSER_ARTIFACT_DIR` to store PNG evidence outside the repository.

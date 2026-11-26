@@ -4,6 +4,8 @@ Phase 2 adds a protected workspace, Google PKCE callback, session refresh in the
 
 The local demo flows through the same SSR sessions and RLS as interactive authentication. A development-only launcher supplies server-side credentials for the selected test role, verifies loopback, and obtains its Supabase session. The production runtime retains the existing authentication path.
 
+V2 uses a responsive workspace shell and a separate `/admin` layout. The isolated admin demo has its own path-scoped session cookie. The match editor uploads screenshots independently and renders a local preview before switching to a signed Storage URL. Saving a team writes a transactional match revision. The browser renders posters to Canvas and posts the finished PNG to an authenticated attachment endpoint that rechecks event and template permissions.
+
 ## Application and deployment
 
 Use one Next.js App Router application with TypeScript and Tailwind CSS. Organise code around identity, organisations, events, slots, scoring, qualification, posters, and platform administration. Use server components for scoped reads and client components for the roadmap editor, import preview, screenshot viewer, score entry, and poster composition.

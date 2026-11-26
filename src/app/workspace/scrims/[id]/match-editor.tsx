@@ -1,224 +1,724 @@
 "use client";
 
-import { useRef, useState } from "react";
-
-export type Entry = {
-  id: string;
-  name: string;
-  selected: boolean;
-  placement: number | null;
-  kills: number | null;
-};
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  Camera,
+  Maximize,
+  ChevronDown,
+  Check,
+  ImagePlus,
+} from "lucide-react";
+import {
+  lineupForTeam,
+  type TeamEntry,
+  type LineupRow,
+  type MatchEntry,
+  type PlayerSlot,
+} from "@/lib/events/player-entry";
+import { savePlayerResult, stageScreenshot } from "../player-actions";
 
 export function MatchEditor({
+  eventId,
+  groupId,
+  match,
+  version,
   roster,
   points,
   multiplier,
   screenshot,
-  action,
+  object,
+  lineup,
+  defaults,
 }: {
-  roster: Entry[];
+  eventId: string;
+  groupId: string;
+  match: number;
+  version: number;
+  roster: TeamEntry[];
   points: number[];
   multiplier: number;
   screenshot: string | null;
-  action: (form: FormData) => Promise<void>;
+  object: string | null;
+  lineup: LineupRow[];
+  defaults: LineupRow[];
 }) {
-  const [rows, setRows] = useState(roster);
+  const router = useRouter();
+  const [rev, setRev] = useState(version);
+  const [results, setResults] = useState<MatchEntry[]>(() =>
+    roster
+      .filter((r) => r.placement !== null && r.kills !== null && r.selected)
+      .map((r) => ({
+        team_id: r.id,
+        placement: r.placement!,
+        kills: r.kills,
+        players: lineup.some((p) => p.team_id === r.id)
+          ? lineup
+              .filter((p) => p.team_id === r.id)
+              .map((p) => ({
+                slot: p.slot,
+                id: p.player_id,
+                name: p.player_name,
+                kills: p.kills ?? 0,
+              }))
+          : null,
+      })),
+  );
+  const [participants, setParticipants] = useState(roster.map((t) => t.id));
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [team, setTeam] = useState<TeamEntry | null>(null);
+  const [players, setPlayers] = useState<PlayerSlot[]>([]);
+  const [placement, setPlacement] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [review, setReview] = useState(false);
+  const [image, setImage] = useState(screenshot);
+  const [path, setPath] = useState(object);
+  const [uploading, setUploading] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [zoom, setZoom] = useState(100);
-  const preview = useRef<HTMLDivElement>(null);
-  const selectedPlaces = rows
-    .filter((row) => row.selected && row.placement !== null)
-    .map((row) => row.placement);
-  const duplicate = new Set(selectedPlaces).size !== selectedPlaces.length;
-  const update = (id: string, value: Partial<Entry>) =>
-    setRows((current) =>
-      current.map((row) => (row.id === id ? { ...row, ...value } : row)),
+  const local = useRef<string | null>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const touchStart = useRef<{ distance: number; zoom: number } | null>(null);
+  useEffect(
+    () => () => {
+      if (local.current) URL.revokeObjectURL(local.current);
+    },
+    [],
+  );
+  const sorted = [...roster].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const completed = results.filter((row) =>
+    participants.includes(row.team_id),
+  ).length;
+  const all = participants.length > 0 && completed === participants.length;
+  const taken = results
+    .filter((r) => r.team_id !== team?.id)
+    .map((r) => r.placement);
+  const kills = players.reduce((sum, row) => sum + row.kills, 0);
+  const placementPoints = points[placement - 1] ?? 0;
+  const prior = results.find((row) => row.team_id === team?.id);
+  const legacy = prior?.players === null && prior.kills !== null;
+  const visibleTeams = sorted.filter(
+    (t) =>
+      participants.includes(t.id) &&
+      t.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  function select(item: TeamEntry) {
+    const saved = results.find((r) => r.team_id === item.id);
+    setTeam(item);
+    setPlacement(saved?.placement ?? 0);
+    setQuery("");
+    setSearching(false);
+    setMessage("");
+    setPlayers(
+      saved?.players
+        ? Array.from(
+            { length: 6 },
+            (_, i) =>
+              saved.players?.find((p) => p.slot === i + 1) ?? {
+                name: "",
+                kills: 0,
+              },
+          )
+        : lineupForTeam(item.id, [], defaults),
     );
+  }
+
+  async function upload(file?: File) {
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 10485760
+    ) {
+      setMessage("Choose a PNG, JPEG or WebP image up to 10 MB.");
+      return;
+    }
+    setMessage("");
+    setUploading(true);
+    setExpanded(true);
+    setZoom(100);
+    const previous = image;
+    if (local.current) URL.revokeObjectURL(local.current);
+    local.current = URL.createObjectURL(file);
+    setImage(local.current);
+    const data = new FormData();
+    data.set("screenshot", file);
+    try {
+      const response = await stageScreenshot(eventId, groupId, match, data);
+      if (response.object) setPath(response.object);
+      if (response.url) {
+        setImage(response.url);
+        URL.revokeObjectURL(local.current);
+        local.current = null;
+      } else if (!response.object) setImage(previous);
+      setMessage(response.error ?? "Screenshot saved.");
+    } catch {
+      setImage(previous);
+      setMessage("Upload failed. Try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function save(next = false, final = false) {
+    if (busy || uploading) return;
+    let rows = results;
+    if (!final && team) {
+      if (!placement || taken.includes(placement)) {
+        setMessage("Choose an unused placement.");
+        return;
+      }
+      if (
+        players.some(
+          (p) =>
+            !Number.isSafeInteger(p.kills) ||
+            p.kills < 0 ||
+            (p.kills > 0 && !p.name.trim()),
+        )
+      ) {
+        setMessage("Enter a player name with any nonzero kills.");
+        return;
+      }
+      const entries = players
+        .map((p, i) => ({ ...p, name: p.name.trim(), slot: i + 1 }))
+        .filter((p) => p.name);
+      rows = [
+        ...results.filter((r) => r.team_id !== team.id),
+        {
+          team_id: team.id,
+          placement,
+          kills: legacy && !entries.length ? prior.kills : kills,
+          players: legacy && !entries.length ? null : entries,
+        },
+      ];
+    }
+    rows = rows.filter((r) => participants.includes(r.team_id));
+    if (final && rows.length !== participants.length) {
+      setMessage("Save each participating team before submitting.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await savePlayerResult(
+        groupId,
+        match,
+        rev,
+        final,
+        rows,
+        path,
+      );
+      if (response.error) {
+        setMessage(response.error);
+        return;
+      }
+      setRev(response.version!);
+      setResults(
+        rows.map((row) => ({
+          ...row,
+          players:
+            row.players?.map((player) => ({
+              ...player,
+              id:
+                response.identities?.find(
+                  (saved) =>
+                    saved.team_id === row.team_id && saved.slot === player.slot,
+                )?.player_id ?? player.id,
+            })) ?? null,
+        })),
+      );
+      setMessage(final ? "Result submitted." : "Team result saved.");
+      if (final) {
+        setTeam(null);
+        setReview(false);
+        router.refresh();
+      } else if (next) {
+        const item = sorted.find(
+          (t) =>
+            participants.includes(t.id) &&
+            !rows.some((r) => r.team_id === t.id),
+        );
+        if (item) select(item);
+        else {
+          setTeam(null);
+          setReview(true);
+        }
+      } else {
+        setTeam(null);
+        setSearching(true);
+      }
+    } catch {
+      setMessage("The result could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function imageView(full = false) {
+    return (
+      <div
+        className={
+          "overflow-auto rounded-lg bg-[#080b15] " +
+          (full ? "max-h-[72dvh]" : "max-h-[55dvh]")
+        }
+        style={{ touchAction: "pan-x pan-y" }}
+        onTouchStart={(e) => {
+          if (e.touches.length === 2)
+            touchStart.current = {
+              distance: Math.hypot(
+                e.touches[0].clientX - e.touches[1].clientX,
+                e.touches[0].clientY - e.touches[1].clientY,
+              ),
+              zoom,
+            };
+        }}
+        onTouchMove={(e) => {
+          if (
+            e.touches.length === 2 &&
+            touchStart.current &&
+            touchStart.current.distance > 0
+          ) {
+            const delta = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY,
+            );
+            setZoom(
+              Math.max(
+                100,
+                Math.min(
+                  300,
+                  (touchStart.current.zoom * delta) /
+                    touchStart.current.distance,
+                ),
+              ),
+            );
+          }
+        }}
+        onTouchEnd={() => {
+          touchStart.current = null;
+        }}
+      >
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={image}
+            alt="Uploaded match-end results"
+            className="mx-auto block h-auto max-w-none object-contain"
+            style={{
+              width: zoom + "%",
+              maxHeight: zoom === 100 ? "55dvh" : undefined,
+            }}
+            onError={() =>
+              setMessage(
+                "The saved image could not be displayed. Refresh to renew its preview link.",
+              )
+            }
+          />
+        ) : (
+          <div className="grid min-h-32 place-content-center gap-2 text-center text-slate-400">
+            <Camera className="mx-auto" size={25} />
+            <span>Select a screenshot to preview it here.</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <form
-      action={action}
-      className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"
-    >
-      <section className="panel min-w-0">
-        <h2 className="mb-4 text-xl font-bold">Match screenshot</h2>
-        <div
-          ref={preview}
-          className="max-h-[32rem] overflow-auto rounded bg-black fullscreen:max-h-none"
-        >
-          {/* Signed URLs expire and are generated only after the event read check. */}
-          {screenshot ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={screenshot}
-              alt="Uploaded match-end results"
-              className="max-w-none"
-              style={{ width: `${zoom}%` }}
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <section className="panel space-y-3 xl:sticky xl:top-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Match screenshot</h2>
+          <button
+            type="button"
+            className="icon-action"
+            aria-label={expanded ? "Collapse screenshot" : "Expand screenshot"}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronDown size={20} className={expanded ? "rotate-180" : ""} />
+          </button>
+        </div>
+        {expanded && imageView()}
+        <div className="flex flex-wrap gap-2">
+          <label className="secondary cursor-pointer">
+            <ImagePlus size={17} />{" "}
+            {image ? "Replace screenshot" : "Upload screenshot"}
+            <input
+              className="sr-only"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => {
+                void upload(e.target.files?.[0]);
+                e.currentTarget.value = "";
+              }}
             />
-          ) : (
-            <p className="grid min-h-52 place-items-center p-4 text-zinc-400">
-              Upload the match-end screenshot.
-            </p>
+          </label>
+          {image && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => viewer.current?.showModal()}
+            >
+              <Maximize size={17} /> Fullscreen
+            </button>
           )}
         </div>
-        {screenshot && (
-          <div className="my-3 flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2">
+        {uploading && (
+          <div role="status">
+            <progress className="w-full" />
+            Uploading screenshot…
+          </div>
+        )}
+        <dialog
+          ref={viewer}
+          className="fixed inset-0 h-dvh max-h-dvh w-screen max-w-none border-0 bg-[#11192a] p-4 text-slate-50 backdrop:bg-black/80"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <label>
               Zoom
               <input
                 type="range"
                 min={100}
-                max={250}
+                max={300}
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
               />
             </label>
             <button
               type="button"
-              className="min-h-11 cursor-pointer underline"
-              onClick={() =>
-                void preview.current?.requestFullscreen().catch(() => undefined)
-              }
+              className="secondary"
+              onClick={() => viewer.current?.close()}
             >
-              Fullscreen
+              Close preview
             </button>
           </div>
-        )}
-        <label className="mt-4">
-          Upload or replace screenshot
-          <input
-            type="file"
-            name="screenshot"
-            accept="image/png,image/jpeg,image/webp"
-          />
-        </label>
-        <p className="mt-2 text-sm text-zinc-400">
-          PNG, JPEG or WebP, up to 10 MB.
-        </p>
+          {imageView(true)}
+        </dialog>
       </section>
       <section className="panel min-w-0 space-y-4">
-        <h2 className="text-xl font-bold">Result entry</h2>
-        {rows.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  {["In match", "Team", "Place", "Kills", "Total"].map((x) => (
-                    <th scope="col" key={x} className="whitespace-nowrap p-2">
-                      {x}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const placementPoints =
-                    row.placement === null
-                      ? 0
-                      : (points[row.placement - 1] ?? 0);
-                  const kills = (row.kills ?? 0) * multiplier;
-                  return (
-                    <tr key={row.id} className="border-t border-zinc-800">
-                      <td className="p-2">
-                        <input
-                          type="checkbox"
-                          name="team"
-                          value={row.id}
-                          aria-label={`Include ${row.name}`}
-                          checked={row.selected}
-                          onChange={(e) =>
-                            update(row.id, { selected: e.target.checked })
-                          }
-                        />
-                      </td>
-                      <th scope="row" className="p-2">
-                        {row.name}
-                        {row.placement === 1 && row.selected && (
-                          <span className="block text-xs text-lime-300">
-                            Booyah
-                          </span>
-                        )}
-                      </th>
-                      <td className="p-2">
-                        <select
-                          disabled={!row.selected}
-                          aria-label={`${row.name} placement`}
-                          name={`placement-${row.id}`}
-                          value={row.placement ?? ""}
-                          onChange={(e) =>
-                            update(row.id, {
-                              placement: e.target.value
-                                ? Number(e.target.value)
-                                : null,
-                            })
-                          }
-                        >
-                          <option value="">—</option>
-                          {Array.from({ length: 12 }, (_, i) => (
-                            <option key={i} value={i + 1}>
-                              {i + 1}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="p-2">
-                        <input
-                          disabled={!row.selected}
-                          className="w-20"
-                          aria-label={`${row.name} kills`}
-                          name={`kills-${row.id}`}
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={row.kills ?? ""}
-                          onChange={(e) =>
-                            update(row.id, {
-                              kills: e.target.value
-                                ? Number(e.target.value)
-                                : null,
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="p-2 font-mono">
-                        {row.selected
-                          ? Number((placementPoints + kills).toFixed(4))
-                          : "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p>Add a team to enter results.</p>
-        )}
-        {duplicate && (
-          <p role="alert" className="text-amber-200">
-            Each placement must be unique.
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-bold">Result entry</h2>
+          <span className="badge">
+            {completed} of {participants.length} teams completed
+          </span>
+        </div>
+        <progress
+          className="h-2 w-full accent-indigo-400"
+          value={completed}
+          max={Math.max(1, participants.length)}
+        />
+        {message && (
+          <p
+            role="status"
+            className="rounded-lg border border-slate-700 px-3 py-2 text-sm"
+          >
+            {message}
           </p>
         )}
-        {rows.length > 0 && (
-          <div className="flex flex-wrap gap-4">
-            <button
-              name="status"
-              value="draft"
-              disabled={duplicate}
-              className="min-h-11 cursor-pointer rounded border border-zinc-600 px-4 font-bold disabled:opacity-50"
-            >
-              Save draft
-            </button>
-            <button
-              name="status"
-              value="submit"
-              disabled={duplicate}
-              className="action disabled:opacity-50"
-            >
-              Submit result
-            </button>
+        {review ? (
+          <div className="space-y-3">
+            <h3 className="font-bold">Review match results</h3>
+            <ul className="divide-y divide-slate-800">
+              {results
+                .filter((r) => participants.includes(r.team_id))
+                .sort((a, b) => a.placement - b.placement)
+                .map((row) => (
+                  <li
+                    key={row.team_id}
+                    className="flex justify-between gap-2 py-2"
+                  >
+                    <span>
+                      {row.placement}.{" "}
+                      {roster.find((t) => t.id === row.team_id)?.name}
+                    </span>
+                    <span>{row.kills} kills</span>
+                  </li>
+                ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setReview(false)}
+              >
+                Back to teams
+              </button>
+              <button
+                type="button"
+                className="action"
+                disabled={!all || busy || uploading}
+                onClick={() => void save(false, true)}
+              >
+                Submit match result
+              </button>
+            </div>
           </div>
+        ) : team ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TeamLogo url={team.logo} />
+                <h3 className="text-lg font-bold">{team.name}</h3>
+              </div>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setTeam(null);
+                  setSearching(true);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+            <label>
+              Placement
+              <select
+                aria-label="Placement"
+                value={placement}
+                onChange={(e) => setPlacement(Number(e.target.value))}
+              >
+                <option value={0}>Select placement</option>
+                {Array.from({ length: 12 }, (_, i) => (
+                  <option
+                    key={i}
+                    value={i + 1}
+                    disabled={taken.includes(i + 1)}
+                  >
+                    {i + 1}
+                    {taken.includes(i + 1) ? " · Taken" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 text-sm font-bold">Player lineup</legend>
+              {players.map((p, i) => (
+                <div
+                  key={i}
+                  className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-end gap-2"
+                >
+                  <label>
+                    Player {i + 1}
+                    <input
+                      placeholder="Optional name"
+                      maxLength={80}
+                      value={p.name}
+                      onChange={(e) =>
+                        setPlayers((rows) =>
+                          rows.map((v, j) =>
+                            j === i ? { ...v, name: e.target.value } : v,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                  <label>
+                    Kills
+                    <input
+                      aria-label={`Player ${i + 1} kills`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={p.kills}
+                      onChange={(e) =>
+                        setPlayers((rows) =>
+                          rows.map((v, j) =>
+                            j === i
+                              ? { ...v, kills: Number(e.target.value) }
+                              : v,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                  {p.id ? (
+                    <button
+                      type="button"
+                      className="secondary px-2 text-xs"
+                      onClick={() =>
+                        setPlayers((rows) =>
+                          rows.map((v, j) =>
+                            j === i ? { name: "", kills: 0 } : v,
+                          ),
+                        )
+                      }
+                    >
+                      Substitute
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              ))}
+            </fieldset>
+            {legacy && (
+              <p className="text-sm text-slate-300">
+                This result was recorded before player statistics. The saved
+                team kills are retained unless a lineup is entered.
+              </p>
+            )}
+            <dl className="grid grid-cols-2 gap-2 rounded-lg bg-slate-950/70 p-3 text-sm sm:grid-cols-4">
+              {[
+                ["Team kills", kills],
+                ["Placement points", placementPoints],
+                ["Kill points", Number((kills * multiplier).toFixed(3))],
+                [
+                  "Total",
+                  Number((placementPoints + kills * multiplier).toFixed(3)),
+                ],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-slate-400">{label}</dt>
+                  <dd className="font-bold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {placement === 1 && <p className="badge">Booyah</p>}
+            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap gap-2 rounded-lg bg-[#141b2d] p-2 lg:static">
+              {image && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => viewer.current?.showModal()}
+                >
+                  <Camera size={16} /> View screenshot
+                </button>
+              )}
+              <button
+                type="button"
+                className="action"
+                disabled={busy || uploading}
+                onClick={() => void save()}
+              >
+                {prior ? "Save edited result" : "Save team result"}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || uploading}
+                onClick={() => void save(true)}
+              >
+                Save and enter next team
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setPlacement(0);
+                  setPlayers(
+                    Array.from({ length: 6 }, () => ({ name: "", kills: 0 })),
+                  );
+                }}
+              >
+                Clear unsaved form
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <label className="relative">
+              <span className="sr-only">Search team name</span>
+              <Search
+                size={18}
+                className="absolute top-3 left-3 text-slate-400"
+              />
+              <input
+                className="w-full pl-10!"
+                placeholder="Search team name..."
+                value={query}
+                onFocus={() => setSearching(true)}
+                onChange={(e) => {
+                  setSearching(true);
+                  setQuery(e.target.value);
+                }}
+              />
+            </label>
+            {searching && (
+              <ul className="max-h-72 divide-y divide-slate-800 overflow-auto rounded-lg border border-slate-800">
+                {visibleTeams.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="flex min-h-12 w-full items-center justify-between gap-3 px-3 text-left hover:bg-slate-800"
+                      onClick={() => select(item)}
+                    >
+                      {item.name}
+                      {results.some((row) => row.team_id === item.id) ? (
+                        <span className="flex gap-1 text-xs text-emerald-300">
+                          <Check size={14} />
+                          Saved
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          Incomplete
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+                {!visibleTeams.length && (
+                  <li className="p-3 text-sm text-slate-400">
+                    No matching teams.
+                  </li>
+                )}
+              </ul>
+            )}
+            <details className="rounded-lg border border-slate-800 p-3">
+              <summary className="cursor-pointer text-sm font-semibold">
+                Participating teams
+              </summary>
+              <div className="mt-3 grid gap-3">
+                {sorted.map((item) => (
+                  <label key={item.id} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={participants.includes(item.id)}
+                      disabled={results.some((row) => row.team_id === item.id)}
+                      onChange={(e) =>
+                        setParticipants((previous) =>
+                          e.target.checked
+                            ? [...previous, item.id]
+                            : previous.filter((id) => id !== item.id),
+                        )
+                      }
+                    />
+                    <span>{item.name}</span>
+                    <span className="ml-auto text-xs text-slate-400">
+                      {results.some((row) => row.team_id === item.id)
+                        ? "Saved"
+                        : "Incomplete"}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </details>
+            <button
+              type="button"
+              className="action"
+              disabled={!all}
+              onClick={() => setReview(true)}
+            >
+              Review and submit match
+            </button>
+          </>
         )}
       </section>
-    </form>
+    </div>
   );
+}
+
+function TeamLogo({ url }: { url?: string }) {
+  if (!url) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={url} alt="" className="size-7 rounded object-contain" />;
 }

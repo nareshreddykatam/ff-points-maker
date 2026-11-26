@@ -34,6 +34,16 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 
 ## Implementation checklist
 
+### V2 checklist
+
+- [x] Audit workspace routes and capture template runtime evidence. The reported React error was not reproduced.
+- [x] Rebuild responsive navigation and separate platform administration.
+- [x] Replace result entry with team search, screenshot preview and six-player lineups.
+- [x] Add player persistence, leaderboard and Cloud policy checks.
+- [x] Improve event creation, tournament workspace, gallery and poster export.
+- [x] Exercise the mobile score entry and tournament workflow in Chromium and check 360, 390, 430, 768 and 1440 px layouts.
+- [ ] Confirm native PNG saves in a regular browser and the native share sheet on a mobile device.
+
 - [x] Phase 1 foundation and Cloud verification.
 - [x] Phase 2 application implementation. The login page, unauthenticated workspace redirect, invalid callback redirect, production build and four Cloud profile policy assertions passed. Full Google sign-in and session refresh remain pending provider configuration.
 - [x] Phase 3 scrim setup, roster and logo actions, screenshot editor, result revisions and standings. Migration `20261126000300`, production build and 12 Cloud pgTAP assertions passed. Signed-in file and result entry browser checks remain pending Google configuration. Poster exports are tracked in Phase 7.

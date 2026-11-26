@@ -1,5 +1,17 @@
 # FF Points Maker local implementation
 
+## V2 redesign
+
+V2 adds the mobile workspace shell, event cards, creation wizards, searchable team editor, six-player scoring, private screenshot preview, responsive standings, a template gallery, an authenticated PNG attachment, and separately scoped platform administration.
+
+The reported React `use()` error could not be reproduced during the initial public-route checks. The gallery now fetches authorised data on the server and uses synchronous state on the client. Direct access, navigation, refresh and repeated visits passed across five Chromium viewport widths.
+
+The V2 browser suite also passed the mobile screenshot and results workflow, remembered player names and reset new-match kills, XLSX import and export, tournament approval and advancement, and the separate administrator entry. Chromium received the PNG attachment. The desktop file save and native mobile share sheet still require a manual acceptance check. See [TESTING.md](TESTING.md).
+
+The release checks passed with six unit tests, 25 hosted Data API checks and 92 assertions in 12 pgTAP suites. The 72-team advancement fixture still advances 36 teams. A production process started with the demo variables rejected both demo endpoints and redirected anonymous dashboard and administration requests to sign-in. The production build, lint, formatting and TypeScript checks passed.
+
+Firefox was unavailable on this host. Mobile viewports were emulated in Chromium and do not verify a native mobile share sheet. The tournament wizard creates the draft roadmap atomically. Organisers connect group-specific advancement routes in the workspace before publication.
+
 ## Direct dashboard update
 
 The development server opens the dashboard at `http://127.0.0.1:3002` and provides owner, staff and demo-scoped Super Admin roles from the sidebar. It uses the same Supabase sessions, RLS and permissions as the regular application. The production binary rejected demo access even when launched with the demo variables.

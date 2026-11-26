@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { integer, uuidPattern } from "@/lib/events/input";
 
-const path = "/workspace/admin";
+const path = "/admin";
 
 export async function saveTemplate(target: string | null, form: FormData) {
   const { client } = await requireSession();

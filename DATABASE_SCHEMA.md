@@ -38,6 +38,12 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126001000` scopes demo administration and template access, restricts invitations to the same demo or normal realm, and guards template asset writes by template ownership scope. The three test identities use trusted Auth app metadata. Normal platform roles keep the original separation from organisation roles.
 
+## V2 scoring and roadmap migrations
+
+`20261126001100` adds event-scoped players, team memberships, player slots and kills on immutable match lineups, and independent screenshot attachments. All are protected by the existing event read policy. The write RPC derives team kills from the lineup in the same transaction as the legacy score revision. Historical team-only rows remain valid and do not appear on player leaderboards. Player ranking uses total raw kills, then kills per match, case-folded name and player ID.
+
+`20261126001200` adds an atomic tournament wizard RPC that reuses the existing tournament creation and round permission checks. Organisers configure advancement routes in the workspace before publishing.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

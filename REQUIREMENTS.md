@@ -4,6 +4,9 @@ FF Points Maker is the working name for a responsive desktop and mobile Free Fir
 
 ## Decisions approved on 2026-11-26
 
+- V2 uses one-team-at-a-time score entry with six optional player slots. Player results are separate from historical team-only scores.
+- Platform administration is a separate application area. Local demo entry grants only the existing demo-scoped identity.
+
 - Local development opens the dashboard using dedicated demo identities. The normal authentication architecture remains available for a future release. Demo access is restricted to the development runtime and numeric loopback.
 
 - Phase 1 uses a dedicated Supabase Cloud development project and a locally served website. Cloud database resets and deletions require explicit approval.

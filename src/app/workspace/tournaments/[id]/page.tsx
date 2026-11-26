@@ -1,3 +1,5 @@
+import { PlayerLeaderboard } from "@/components/player-leaderboard";
+import { Standings } from "@/components/standings";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
@@ -91,6 +93,10 @@ export default async function Tournament({
     progress.error
   )
     throw Error("Tournament data is unavailable.");
+  const [overall, leaders] = await Promise.all([
+    client.rpc("event_standings", { target: id }),
+    client.rpc("player_leaderboard", { target: id }),
+  ]);
   const owns = event.owner_id === userId || org?.data?.owner_id === userId;
   const can = (capability: string) =>
     owns || Boolean(grants?.data?.some((row) => row.permission === capability));
@@ -155,6 +161,23 @@ export default async function Tournament({
           {event.ends_on ? ` to ${event.ends_on}` : ""}
         </p>
       </header>
+      <nav aria-label="Tournament sections" className="flex flex-wrap gap-2">
+        <a className="secondary" href="#roadmap">
+          Overview and groups
+        </a>
+        <a className="secondary" href="#slots">
+          Slots
+        </a>
+        <a className="secondary" href="#roadmap">
+          Matches and qualification
+        </a>
+        <a className="secondary" href="#standings">
+          Standings
+        </a>
+        <a className="secondary" href="#posters">
+          Posters
+        </a>
+      </nav>
       {notice && (
         <p role="status" className="panel">
           {notice === "saved"
@@ -163,7 +186,7 @@ export default async function Tournament({
               "The operation failed. Check inputs, permissions and group capacity."}
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div id="posters" className="flex scroll-mt-20 flex-wrap gap-3">
         {can("download_tables") && (
           <Link className="action" href={`/workspace/posters/${id}?kind=slots`}>
             Group slot poster
@@ -195,7 +218,7 @@ export default async function Tournament({
           <button className="action">Upload logo</button>
         </form>
       )}
-      <section className="panel">
+      <section id="roadmap" className="panel scroll-mt-20">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">Tournament roadmap</h2>
           {edit && rounds.data.length > 0 && (
@@ -430,7 +453,7 @@ export default async function Tournament({
           )}
         </div>
       )}
-      <section className="panel space-y-4">
+      <section id="slots" className="panel scroll-mt-20 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">Team registration and slots</h2>
           {can("download_tables") && (
@@ -578,6 +601,18 @@ export default async function Tournament({
               </details>
             )}
           </>
+        )}
+      </section>
+      <section id="standings" className="space-y-4 scroll-mt-20">
+        <Standings title="Tournament standings" rows={overall.data ?? []} />
+        <PlayerLeaderboard rows={leaders.data ?? []} />
+        {can("download_tables") && (
+          <Link
+            className="action"
+            href={`/workspace/posters/${id}?kind=players`}
+          >
+            Top fraggers poster
+          </Link>
         )}
       </section>
     </div>

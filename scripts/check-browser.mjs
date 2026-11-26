@@ -19,7 +19,7 @@ try {
     for (const route of [
       "/workspace",
       "/workspace/settings",
-      "/workspace/admin",
+      "/admin",
       "/workspace/scrims",
     ]) {
       await page.goto(origin + route);

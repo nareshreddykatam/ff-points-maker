@@ -8,8 +8,22 @@ export type Standing = {
   raw_kills: number;
   kill_points: number;
   total_points: number;
+  logo?: string;
 };
-
+const columns = [
+  ["matches_played", "Matches"],
+  ["booyahs", "Booyahs"],
+  ["placement_points", "Placement"],
+  ["raw_kills", "Raw kills"],
+  ["kill_points", "Kill points"],
+] as const;
+function Logo({ url }: { url?: string }) {
+  if (!url) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" className="size-7 shrink-0 rounded object-contain" />
+  );
+}
 export function Standings({
   rows,
   title,
@@ -20,53 +34,79 @@ export function Standings({
   return (
     <section className="panel min-w-0">
       <h2 className="mb-4 text-xl font-bold">{title}</h2>
-      {rows.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-zinc-300">
-              <tr>
-                {[
-                  "Rank",
-                  "Team",
-                  "Matches",
-                  "Booyahs",
-                  "Placement",
-                  "Raw kills",
-                  "Kill points",
-                  "Total",
-                ].map((label) => (
-                  <th key={label} className="whitespace-nowrap p-2" scope="col">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.team_id} className="border-t border-zinc-800">
+      {!rows.length ? (
+        <p className="text-sm text-slate-400">
+          Standings appear after match results are submitted and approved where
+          required.
+        </p>
+      ) : (
+        <>
+          <div className="divide-y divide-slate-800 lg:hidden">
+            {rows.map((row) => (
+              <details key={row.team_id} className="py-2">
+                <summary className="grid min-h-12 cursor-pointer list-none grid-cols-[1.8rem_minmax(0,1fr)_auto] items-center gap-2">
+                  <span className="font-mono text-indigo-300">{row.rank}</span>
+                  <span className="flex min-w-0 items-center gap-2 break-words font-semibold">
+                    <Logo url={row.logo} />
+                    {row.team_name}
+                  </span>
+                  <span className="badge">{row.total_points} pts</span>
+                </summary>
+                <dl className="grid grid-cols-2 gap-2 rounded-lg bg-slate-950/50 p-3 text-xs sm:grid-cols-5">
+                  {columns.map(([field, label]) => (
+                    <div key={field}>
+                      <dt className="text-slate-400">{label}</dt>
+                      <dd className="font-bold">{row[field]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
                   {[
-                    row.rank,
-                    row.team_name,
-                    row.matches_played,
-                    row.booyahs,
-                    row.placement_points,
-                    row.raw_kills,
-                    row.kill_points,
-                    row.total_points,
-                  ].map((value, index) => (
-                    <td key={index} className="p-2">
-                      {value}
-                    </td>
+                    "Rank",
+                    "Team",
+                    ...columns.map(([, label]) => label),
+                    "Total",
+                  ].map((label) => (
+                    <th
+                      className="whitespace-nowrap p-2"
+                      key={label}
+                      scope="col"
+                    >
+                      {label}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-zinc-300">
-          Standings appear after a match is submitted.
-        </p>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr className="border-t border-slate-800" key={row.team_id}>
+                    <td className="p-2 font-mono text-indigo-300">
+                      {row.rank}
+                    </td>
+                    <th className="p-2" scope="row">
+                      <span className="flex items-center gap-2">
+                        <Logo url={row.logo} />
+                        {row.team_name}
+                      </span>
+                    </th>
+                    {columns.map(([field]) => (
+                      <td key={field} className="p-2">
+                        {row[field]}
+                      </td>
+                    ))}
+                    <td className="p-2 font-bold">{row.total_points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

@@ -1,9 +1,13 @@
+import { MatchSelector } from "@/components/match-selector";
+import { StandingsTabs } from "@/components/standings-tabs";
+import { readMatchExtras } from "@/lib/events/match-data";
+import { PlayerLeaderboard } from "@/components/player-leaderboard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
 import { Standings } from "@/components/standings";
-import { saveMatch, updateTeam, uploadTeamLogo } from "../actions";
+import { updateTeam, uploadTeamLogo } from "../actions";
 import { MatchEditor } from "./match-editor";
 import { RemoveTeam } from "./team-remove";
 
@@ -84,16 +88,14 @@ export default async function Scrim({
   const revision = revisions.data[0];
   const version = revision?.version ?? 0;
   const object = revision?.screenshot_path ?? null;
-  const [previous, preview] = await Promise.all([
+  const [previous, extras] = await Promise.all([
     client
       .from("match_results")
       .select("team_id,team_name,placement,raw_kills")
       .eq("group_id", groupId)
       .eq("match_number", match)
       .eq("version", version),
-    object
-      ? client.storage.from("match-screenshots").createSignedUrl(object, 600)
-      : null,
+    readMatchExtras(client, id, groupId, match, version, object),
   ]);
   if (previous.error) throw Error("Unable to load this revision.");
   const old = new Map(previous.data.map((row) => [row.team_id, row]));
@@ -136,55 +138,54 @@ export default async function Scrim({
           {alerts[query.notice]}
         </p>
       )}
-      <nav aria-label="Matches" className="flex flex-wrap items-center gap-4">
-        {match > 1 && (
-          <Link className="underline" href={`${base}?match=${match - 1}`}>
-            Previous
-          </Link>
-        )}
-        <form action={base} className="flex items-center gap-2">
-          <label className="flex items-center gap-2">
-            Match
-            <input
-              className="w-24"
-              type="number"
-              name="match"
-              min={1}
-              max={matchCount}
-              defaultValue={match}
-              required
-            />
-          </label>
-          <span>of {matchCount}</span>
-          <button className="action">Go</button>
-        </form>
-        {match < matchCount && (
-          <Link className="underline" href={`${base}?match=${match + 1}`}>
-            Next
-          </Link>
-        )}
-      </nav>
+      <MatchSelector
+        base={base}
+        current={match}
+        completed={extras.completed}
+        count={matchCount}
+      />
       <MatchEditor
+        eventId={id}
+        groupId={groupId}
+        match={match}
+        version={version}
+        screenshot={extras.screenshot}
+        object={extras.object}
+        lineup={extras.lineup}
+        defaults={extras.defaults}
         key={`${match}-${version}`}
-        roster={roster}
+        roster={roster.map((team) => ({
+          ...team,
+          logo: extras.logos[team.id],
+        }))}
         points={rules.data.placement}
         multiplier={rules.data.kill_multiplier}
-        action={saveMatch.bind(
-          null,
-          "scrim",
-          id,
-          groupId,
-          match,
-          version,
-          object,
-        )}
-        screenshot={preview?.data?.signedUrl ?? null}
       />
-      <Standings
-        title={`Match ${match} standings`}
-        rows={individual.data ?? []}
+      <StandingsTabs
+        match={
+          <Standings
+            title={`Match ${match} standings`}
+            rows={(individual.data ?? []).map(
+              (row: import("@/components/standings").Standing) => ({
+                ...row,
+                logo: extras.logos[row.team_id],
+              }),
+            )}
+          />
+        }
+        overall={
+          <Standings
+            title="Overall standings"
+            rows={(overall.data ?? []).map(
+              (row: import("@/components/standings").Standing) => ({
+                ...row,
+                logo: extras.logos[row.team_id],
+              }),
+            )}
+          />
+        }
+        players={<PlayerLeaderboard rows={extras.leaders} />}
       />
-      <Standings title="Overall standings" rows={overall.data ?? []} />
       <div className="flex flex-wrap gap-3">
         <Link
           className="action"

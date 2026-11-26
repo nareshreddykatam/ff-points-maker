@@ -6,7 +6,9 @@ The local application uses the linked Supabase Cloud development project.
 
 ### Local demo
 
-Run `npm run dev:demo` and open [the dashboard](http://127.0.0.1:3002). The sidebar switches between the preconfigured owner, staff and demo Super Admin. Google setup is unnecessary for this mode. The ignored `.env.demo.local` file contains only the dedicated demo account identities and passwords. Keep it local and out of Git. The command binds the development server to numeric loopback. A production build always requires the normal authentication flow.
+The V2 dashboard starts at [127.0.0.1:3002](http://127.0.0.1:3002). The More menu on mobile contains the owner and staff switch. Open [the separate local admin entry](http://127.0.0.1:3002/admin/demo) to use the admin demo identity. Admin sessions do not replace the workspace session.
+
+Run `npm run dev:demo` and open [the dashboard](http://127.0.0.1:3002). The workspace switch selects the preconfigured owner or staff identity. Use the separate administration entry for Super Admin. Google setup is unnecessary for this mode. The ignored `.env.demo.local` file contains only the dedicated demo account identities and passwords. Keep it local and out of Git. The command binds the development server to numeric loopback. A production build always requires the normal authentication flow.
 
 Use Node.js 24 LTS, npm, and Git. In a terminal with these programs on its PATH, run:
 

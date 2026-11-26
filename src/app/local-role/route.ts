@@ -16,7 +16,8 @@ export async function POST(request: Request) {
   if (request.headers.get("origin") !== `http://${host}`)
     return new NextResponse(null, { status: 403 });
   const role = String((await request.formData()).get("role"));
-  if (!isDemoRole(role)) return new NextResponse(null, { status: 400 });
+  if (!isDemoRole(role) || role === "admin")
+    return new NextResponse(null, { status: 400 });
   const response = NextResponse.redirect(
     new URL(`http://${host}/workspace`),
     303,

@@ -1,10 +1,14 @@
+import { MatchSelector } from "@/components/match-selector";
+import { StandingsTabs } from "@/components/standings-tabs";
+import { readMatchExtras } from "@/lib/events/match-data";
+import { PlayerLeaderboard } from "@/components/player-leaderboard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
 import { Standings, type Standing } from "@/components/standings";
 import { MatchEditor } from "../../../scrims/[id]/match-editor";
-import { saveMatch } from "../../../scrims/actions";
+
 import { manageResult } from "./actions";
 
 type Outcome = Standing & { qualified: boolean; destination_id: string | null };
@@ -115,16 +119,14 @@ export default async function GroupResults({
   const submission = revisions.data.find((row) => row.submitted);
   const version = revision?.version ?? 0;
   const object = revision?.screenshot_path ?? null;
-  const [previous, image] = await Promise.all([
+  const [previous, extras] = await Promise.all([
     client
       .from("match_results")
       .select("team_id,team_name,placement,raw_kills")
       .eq("group_id", group)
       .eq("match_number", match)
       .eq("version", version),
-    object
-      ? client.storage.from("match-screenshots").createSignedUrl(object, 600)
-      : null,
+    readMatchExtras(client, id, group, match, version, object),
   ]);
   if (previous.error) throw Error("Result revision unavailable.");
   const record = new Map(previous.data.map((row) => [row.team_id, row]));
@@ -168,52 +170,29 @@ export default async function GroupResults({
           {detail || notices[notice]}
         </p>
       )}
-      <nav
-        className="flex flex-wrap items-center gap-4"
-        aria-label="Group matches"
-      >
-        {match > 1 && (
-          <Link className="underline" href={`${base}?match=${match - 1}`}>
-            Previous
-          </Link>
-        )}
-        <form action={base} className="flex items-center gap-2">
-          <label className="flex items-center gap-2">
-            Match
-            <input
-              className="w-24"
-              name="match"
-              type="number"
-              min={1}
-              max={groupInfo.data.match_count}
-              defaultValue={match}
-            />
-          </label>
-          <span>of {groupInfo.data.match_count}</span>
-          <button className="action">Go</button>
-        </form>
-        {match < groupInfo.data.match_count && (
-          <Link className="underline" href={`${base}?match=${match + 1}`}>
-            Next
-          </Link>
-        )}
-      </nav>
+      <MatchSelector
+        base={base}
+        current={match}
+        completed={extras.completed}
+        count={groupInfo.data.match_count}
+      />
       {can("enter_points") && (!submission || can("edit_results")) && (
         <MatchEditor
+          eventId={id}
+          groupId={group}
+          match={match}
+          version={version}
+          screenshot={extras.screenshot}
+          object={extras.object}
+          lineup={extras.lineup}
+          defaults={extras.defaults}
           key={`${match}-${version}`}
-          roster={roster}
+          roster={roster.map((team) => ({
+            ...team,
+            logo: extras.logos[team.id],
+          }))}
           points={rules.data.placement}
           multiplier={rules.data.kill_multiplier}
-          screenshot={image?.data?.signedUrl ?? null}
-          action={saveMatch.bind(
-            null,
-            "tournament",
-            id,
-            group,
-            match,
-            version,
-            object,
-          )}
         />
       )}
       <section className="panel space-y-3">
@@ -279,11 +258,31 @@ export default async function GroupResults({
           </details>
         )}
       </section>
-      <Standings
-        title={`Match ${match} approved standings`}
-        rows={matchStandings.data ?? []}
+      <StandingsTabs
+        match={
+          <Standings
+            title={`Match ${match} approved standings`}
+            rows={(matchStandings.data ?? []).map(
+              (row: import("@/components/standings").Standing) => ({
+                ...row,
+                logo: extras.logos[row.team_id],
+              }),
+            )}
+          />
+        }
+        overall={
+          <Standings
+            title="Group standings"
+            rows={(standings.data ?? []).map(
+              (row: import("@/components/standings").Standing) => ({
+                ...row,
+                logo: extras.logos[row.team_id],
+              }),
+            )}
+          />
+        }
+        players={<PlayerLeaderboard rows={extras.leaders} />}
       />
-      <Standings title="Group standings" rows={standings.data ?? []} />
       {can("download_tables") && (
         <div className="flex flex-wrap gap-3">
           <Link

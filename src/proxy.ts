@@ -4,12 +4,36 @@ import { readSupabaseConfig } from "@/lib/supabase/config";
 import { allowsLocalDemo, demoCookie, isDemoRole } from "@/lib/auth/demo";
 
 export async function proxy(request: NextRequest) {
+  request.headers.delete("x-ff-admin-session");
+  request.headers.delete("x-ff-local-demo-role");
+  const adminArea = request.nextUrl.pathname.startsWith("/admin");
   const { url, publishableKey } = readSupabaseConfig(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   );
+  if (request.nextUrl.pathname === "/admin/demo")
+    return NextResponse.next({ request });
+  const local = allowsLocalDemo(
+    process.env.NODE_ENV,
+    process.env.FF_LOCAL_DEMO,
+    request.headers.get("host"),
+    request.headers.get("x-forwarded-host"),
+  );
+  if (
+    local &&
+    adminArea &&
+    request.cookies.get("ffpm-admin-demo")?.value !== "1"
+  ) {
+    return NextResponse.redirect(
+      new URL("/admin/demo", `http://${request.headers.get("host")}`),
+    );
+  }
+  if (local && adminArea) request.headers.set("x-ff-admin-session", "1");
   let response = NextResponse.next({ request });
   const client = createServerClient(url, publishableKey, {
+    ...(local && adminArea
+      ? { cookieOptions: { name: "ffpm-admin-auth", path: "/admin" } }
+      : {}),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(updates, headers) {
@@ -31,7 +55,11 @@ export async function proxy(request: NextRequest) {
   const { data } = await client.auth.getClaims();
   if (demo) {
     const selected = request.cookies.get(demoCookie)?.value;
-    const role = isDemoRole(selected) ? selected : "owner";
+    const role = adminArea
+      ? "admin"
+      : isDemoRole(selected) && selected !== "admin"
+        ? selected
+        : "owner";
     const prefix = `FF_DEMO_${role.toUpperCase()}`;
     const email = process.env[prefix + "_EMAIL"];
     const password = process.env[prefix + "_PASSWORD"];
@@ -61,4 +89,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/workspace/:path*"] };
+export const config = { matcher: ["/workspace/:path*", "/admin/:path*"] };

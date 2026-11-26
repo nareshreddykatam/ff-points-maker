@@ -30,13 +30,14 @@ export type PosterData = {
 const dimensions = {
   landscape: [1920, 1080],
   portrait: [1080, 1920],
-  square: [1440, 1440],
+  square: [1080, 1080],
 } as const;
 const title: Record<string, string> = {
   overall: "Overall standings",
   match: "Match results",
   qualification: "Qualification",
   slots: "Group slots",
+  players: "Top fraggers",
 };
 
 async function loadImage(url?: string) {
@@ -55,11 +56,31 @@ async function loadImage(url?: string) {
 export function PosterCanvas({
   data,
   kind,
+  downloadTarget,
 }: {
   data: PosterData;
   kind: string;
+  downloadTarget?: { event: string; template: string };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [rendered, setRendered] = useState<Blob | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [shareable, setShareable] = useState(false);
+  const [displayTitle, setDisplayTitle] = useState(data.event_name);
+  const [customBackground, setCustomBackground] = useState("");
+  const [customSponsor, setCustomSponsor] = useState("");
+  useEffect(
+    () => () => {
+      if (customBackground) URL.revokeObjectURL(customBackground);
+    },
+    [customBackground],
+  );
+  useEffect(
+    () => () => {
+      if (customSponsor) URL.revokeObjectURL(customSponsor);
+    },
+    [customSponsor],
+  );
   const [orientation, setOrientation] =
     useState<keyof typeof dimensions>("landscape");
   const [page, setPage] = useState(0);
@@ -77,8 +98,8 @@ export function PosterCanvas({
     const rows = data.rows.slice(current * pageSize, (current + 1) * pageSize);
     void (async () => {
       const [bg, sponsor, ...logos] = await Promise.all([
-        loadImage(data.backgroundUrl),
-        loadImage(data.sponsorUrl),
+        loadImage(customBackground || data.backgroundUrl),
+        loadImage(customSponsor || data.sponsorUrl),
         ...["event", "organisation", ...rows.map((row) => row.team_id)].map(
           (key) => loadImage(data.logos[key]),
         ),
@@ -169,7 +190,7 @@ export function PosterCanvas({
         accent,
       );
       text(
-        data.event_name,
+        displayTitle,
         pad,
         204,
         Math.min(72, width * 0.056),
@@ -208,7 +229,9 @@ export function PosterCanvas({
           ? ["Group"]
           : kind === "qualification"
             ? ["Total", "Status"]
-            : ["Booyah", "Place Pts", "Kill Pts", "Total"];
+            : kind === "players"
+              ? ["Matches", "Avg kills", "Kills", "Total kills"]
+              : ["Booyah", "Place Pts", "Kill Pts", "Total"];
       const offsets =
         kind === "slots"
           ? [0.97]
@@ -312,85 +335,226 @@ export function PosterCanvas({
         accent,
       );
       image(sponsor, width - pad - 150, height - 95, 150, 65);
-      setReady(true);
+      element.toBlob((blob) => {
+        if (aborted) return;
+        if (!blob) {
+          setError("PNG encoding failed.");
+          return;
+        }
+        setRendered(blob);
+        setShareable(
+          Boolean(
+            navigator.canShare?.({
+              files: [new File([blob], "poster.png", { type: "image/png" })],
+            }),
+          ),
+        );
+        setReady(true);
+      }, "image/png");
     })().catch(() => {
       if (!aborted) setError("Poster rendering failed.");
     });
     return () => {
       aborted = true;
     };
-  }, [accent, current, data, kind, orientation, pageCount, pageSize]);
+  }, [
+    accent,
+    current,
+    data,
+    kind,
+    orientation,
+    pageCount,
+    pageSize,
+    displayTitle,
+    customBackground,
+    customSponsor,
+  ]);
 
-  function download() {
-    canvas.current?.toBlob((blob) => {
-      if (!blob) {
-        setError("PNG generation failed.");
-        return;
+  const filename =
+    [displayTitle, kind, orientation, String(current + 1)]
+      .join("-")
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/gi, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase()
+      .slice(0, 110) + ".png";
+  function openImage() {
+    if (!rendered) return;
+    const url = URL.createObjectURL(rendered);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+  }
+  async function share() {
+    if (!rendered) return;
+    try {
+      await navigator.share({
+        files: [new File([rendered], filename, { type: "image/png" })],
+        title: displayTitle,
+      });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        setError("Sharing failed. Try opening the preview.");
+    }
+  }
+  async function download() {
+    if (!rendered) return;
+    setError("");
+    setExporting(true);
+    try {
+      if (downloadTarget && canvas.current) {
+        const form = document.createElement("form");
+        form.method = "post";
+        form.action =
+          "/workspace/posters/" + downloadTarget.event + "/download";
+        form.enctype = "multipart/form-data";
+        for (const [name, value] of Object.entries({
+          template: downloadTarget.template,
+          filename,
+          image: canvas.current.toDataURL("image/png"),
+        })) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = value;
+          form.append(input);
+        }
+        document.body.append(form);
+        form.submit();
+        form.remove();
+      } else {
+        const url = URL.createObjectURL(rendered);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `ff-points-${kind}-${current + 1}.png`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    }, "image/png");
+    } catch {
+      setError(
+        "Download could not start. Open the image preview and save it from your browser.",
+      );
+    } finally {
+      setTimeout(() => setExporting(false), 700);
+    }
   }
   return (
     <section className="panel grid gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <label>
-          Orientation
-          <select
-            value={orientation}
-            onChange={(e) => {
-              setReady(false);
-              setPage(0);
-              setOrientation(e.target.value as keyof typeof dimensions);
-            }}
-          >
-            {Object.keys(dimensions).map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Accent
-          <input
-            className="h-10"
-            type="color"
-            value={accent}
-            onChange={(e) => {
-              setReady(false);
-              setAccent(e.target.value);
-            }}
-          />
-        </label>
-        {pageCount > 1 && (
+      <details className="rounded-lg border border-slate-800 p-3">
+        <summary className="cursor-pointer font-bold">Poster settings</summary>
+        <div className="mt-3 flex flex-wrap items-end gap-4">
           <label>
-            Poster page
-            <select
-              value={current}
+            Event title
+            <input
+              maxLength={120}
+              value={displayTitle}
               onChange={(e) => {
                 setReady(false);
-                setPage(Number(e.target.value));
+                setDisplayTitle(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            Background image
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => {
+                if (e.target.files?.[0]) {
+                  setReady(false);
+                  setCustomBackground(URL.createObjectURL(e.target.files[0]));
+                }
+              }}
+            />
+          </label>
+          <label>
+            Sponsor logo
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => {
+                if (e.target.files?.[0]) {
+                  setReady(false);
+                  setCustomSponsor(URL.createObjectURL(e.target.files[0]));
+                }
+              }}
+            />
+          </label>
+          <label>
+            Orientation
+            <select
+              value={orientation}
+              onChange={(e) => {
+                setReady(false);
+                setPage(0);
+                setOrientation(e.target.value as keyof typeof dimensions);
               }}
             >
-              {Array.from({ length: pageCount }, (_, i) => (
-                <option key={i} value={i}>
-                  {i + 1} of {pageCount}
-                </option>
+              {Object.keys(dimensions).map((value) => (
+                <option key={value}>{value}</option>
               ))}
             </select>
           </label>
-        )}
+          <label>
+            Accent
+            <input
+              className="h-10"
+              type="color"
+              value={accent}
+              onChange={(e) => {
+                setReady(false);
+                setAccent(e.target.value);
+              }}
+            />
+          </label>
+          {pageCount > 1 && (
+            <label>
+              Poster page
+              <select
+                value={current}
+                onChange={(e) => {
+                  setReady(false);
+                  setPage(Number(e.target.value));
+                }}
+              >
+                {Array.from({ length: pageCount }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i + 1} of {pageCount}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      </details>
+      <div className="flex flex-wrap items-center gap-2">
         <button
           className="action disabled:opacity-50"
           onClick={download}
-          disabled={!ready || !data.rows.length}
+          disabled={!ready || !data.rows.length || exporting}
         >
-          Download PNG
+          {exporting ? "Preparing download…" : "Download PNG"}
+        </button>
+        {shareable && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void share()}
+            disabled={!ready}
+          >
+            Share image
+          </button>
+        )}
+        <button
+          type="button"
+          className="secondary"
+          disabled={!ready}
+          onClick={openImage}
+        >
+          Open image preview
         </button>
       </div>
       {error && <p role="alert">{error}</p>}

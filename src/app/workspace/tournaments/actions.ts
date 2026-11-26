@@ -27,7 +27,14 @@ export async function createTournament(form: FormData) {
     (organisation && !uuidPattern.test(organisation))
   )
     redirect(base + "?notice=invalid");
-  const { data, error } = await client.rpc("create_tournament", {
+  let rounds: unknown;
+  try {
+    rounds = JSON.parse(String(form.get("roadmap") ?? "[]"));
+  } catch {
+    redirect(base + "?notice=invalid");
+  }
+  if (!Array.isArray(rounds)) redirect(base + "?notice=invalid");
+  const { data, error } = await client.rpc("create_tournament_plan", {
     target_org: organisation || null,
     event_name: name,
     starts_on: String(form.get("date") ?? ""),
@@ -35,6 +42,7 @@ export async function createTournament(form: FormData) {
     slots,
     points,
     multiplier,
+    rounds,
   });
   redirect(error ? base + "?notice=failed" : `${base}/${data}`);
 }

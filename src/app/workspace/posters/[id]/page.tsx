@@ -29,9 +29,13 @@ export default async function Poster({
     options.template && uuidPattern.test(options.template)
       ? options.template
       : templates.data?.[0]?.id;
-  const kind = ["overall", "match", "qualification", "slots"].includes(
-    options.kind ?? "",
-  )
+  const kind = [
+    "overall",
+    "match",
+    "qualification",
+    "slots",
+    "players",
+  ].includes(options.kind ?? "")
     ? options.kind!
     : "overall";
   const group =
@@ -41,7 +45,7 @@ export default async function Poster({
     ? await client.rpc("poster_payload", {
         target: id,
         template,
-        poster_type: kind,
+        poster_type: kind === "players" ? "overall" : kind,
         target_group: group,
         match_no: Number.isInteger(match) && match > 0 ? match : null,
       })
@@ -93,6 +97,36 @@ export default async function Poster({
         "restricted-template-assets",
       ),
     };
+    if (kind === "players") {
+      const leaders = await client.rpc("player_leaderboard", {
+        target: id,
+        target_group: group,
+      });
+      if (!leaders.error)
+        data = {
+          ...data!,
+          rows: leaders.data.map(
+            (player: {
+              rank: number;
+              player_id: string;
+              player_name: string;
+              team_name: string;
+              kills: number;
+              matches: number;
+              average: number;
+            }) => ({
+              rank: player.rank,
+              team_id: player.player_id,
+              team_name: player.player_name,
+              context: player.team_name,
+              booyahs: player.matches,
+              placement_points: player.average,
+              kill_points: player.kills,
+              total_points: player.kills,
+            }),
+          ),
+        };
+    }
   }
   const back =
     events.data.kind === "scrim"
@@ -129,6 +163,7 @@ export default async function Poster({
           key={`${template}-${data.version}`}
           data={data}
           kind={kind}
+          downloadTarget={template ? { event: id, template } : undefined}
         />
       ) : (
         <p className="panel" role="alert">

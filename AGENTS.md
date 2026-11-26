@@ -2,6 +2,8 @@
 
 The user approved Phase 1 and authorised Phases 2–9 in sequence with verification, documentation and milestone commits. Keep the website on loopback and use only the linked development project.
 
+V2 places platform administration under `/admin`, outside normal workspace navigation. Use `/admin/demo` only on the loopback development server.
+
 - Use [REQUIREMENTS.md](REQUIREMENTS.md) for product behavior, [ARCHITECTURE.md](ARCHITECTURE.md) for technical design, [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) for relationships and security, and [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for sequencing and verification.
 - Treat open business decisions as pending. Seek approval before encoding a default that changes scoring, qualification, payment, publication, or access semantics.
 - Keep the documents current in the same change as affected behavior, interfaces, migrations, permissions, or phase gates. Record the date and outcome of approved decisions in the owning document and update related documents.
