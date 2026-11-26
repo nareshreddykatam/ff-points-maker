@@ -1,0 +1,255 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireSession } from "@/lib/auth/session";
+import { uuidPattern } from "@/lib/events/input";
+import { Standings } from "@/components/standings";
+import { saveMatch, updateTeam, uploadTeamLogo } from "../actions";
+import { MatchEditor } from "./match-editor";
+import { RemoveTeam } from "./team-remove";
+
+const alerts: Record<string, string> = {
+  invalid:
+    "Check selected teams, unique placements and non-negative whole kills.",
+  image:
+    "The screenshot could not be uploaded. Use a supported image up to 10 MB.",
+  conflict:
+    "The result could not be saved. Review the latest revision and your permissions.",
+  draft: "Draft saved.",
+  submitted: "Result submitted.",
+  "team-error":
+    "The team could not be saved. Check capacity and duplicate names.",
+  "team-saved": "Team updated.",
+};
+
+export default async function Scrim({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ match?: string; notice?: string }>;
+}) {
+  const { id } = await params;
+  const query = await searchParams;
+  const { client } = await requireSession();
+  if (!uuidPattern.test(id)) notFound();
+  const [event, group, rules, teams] = await Promise.all([
+    client
+      .from("events")
+      .select("name,event_date")
+      .eq("id", id)
+      .eq("kind", "scrim")
+      .maybeSingle(),
+    client
+      .from("event_groups")
+      .select("id,match_count")
+      .eq("event_id", id)
+      .maybeSingle(),
+    client
+      .from("scoring_rules")
+      .select("placement,kill_multiplier")
+      .eq("event_id", id)
+      .maybeSingle(),
+    client
+      .from("event_teams")
+      .select("id,name,active")
+      .eq("event_id", id)
+      .order("name"),
+  ]);
+  if (!event.data || !group.data || !rules.data) notFound();
+  if (teams.error) throw Error("Unable to load the scrim roster.");
+  const groupId = group.data.id;
+  const matchCount = group.data.match_count;
+  const requested = Number(query.match ?? 1);
+  const match =
+    Number.isSafeInteger(requested) && requested >= 1 && requested <= matchCount
+      ? requested
+      : 1;
+  const [revisions, overall, individual] = await Promise.all([
+    client
+      .from("result_revisions")
+      .select("version,submitted,screenshot_path,created_at")
+      .eq("group_id", groupId)
+      .eq("match_number", match)
+      .order("version", { ascending: false })
+      .limit(25),
+    client.rpc("event_standings", { target: id }),
+    client.rpc("event_standings", {
+      target: id,
+      target_group: groupId,
+      match_no: match,
+    }),
+  ]);
+  if (revisions.error || overall.error || individual.error)
+    throw Error("Unable to load match results.");
+  const revision = revisions.data[0];
+  const version = revision?.version ?? 0;
+  const object = revision?.screenshot_path ?? null;
+  const [previous, preview] = await Promise.all([
+    client
+      .from("match_results")
+      .select("team_id,team_name,placement,raw_kills")
+      .eq("group_id", groupId)
+      .eq("match_number", match)
+      .eq("version", version),
+    object
+      ? client.storage.from("match-screenshots").createSignedUrl(object, 600)
+      : null,
+  ]);
+  if (previous.error) throw Error("Unable to load this revision.");
+  const old = new Map(previous.data.map((row) => [row.team_id, row]));
+  const active = teams.data.filter((team) => team.active);
+  const roster = [
+    ...active.map((team) => ({
+      id: team.id,
+      name: old.get(team.id)?.team_name ?? team.name,
+      selected: version === 0 || old.has(team.id),
+      placement: old.get(team.id)?.placement ?? null,
+      kills: old.get(team.id)?.raw_kills ?? null,
+    })),
+    ...previous.data
+      .filter((row) => !active.some((team) => team.id === row.team_id))
+      .map((row) => ({
+        id: row.team_id,
+        name: row.team_name,
+        selected: true,
+        placement: row.placement,
+        kills: row.raw_kills,
+      })),
+  ];
+  const base = `/workspace/scrims/${id}`;
+  return (
+    <div className="space-y-5">
+      <Link
+        href="/workspace/scrims"
+        className="text-sm text-lime-300 underline"
+      >
+        Daily Scrims
+      </Link>
+      <header>
+        <h1 className="text-4xl font-black tracking-tight">
+          {event.data.name}
+        </h1>
+        <p className="mt-2 text-zinc-300">{event.data.event_date}</p>
+      </header>
+      {query.notice && Object.hasOwn(alerts, query.notice) && (
+        <p role="status" className="rounded border border-zinc-700 p-3">
+          {alerts[query.notice]}
+        </p>
+      )}
+      <nav aria-label="Matches" className="flex flex-wrap items-center gap-4">
+        {match > 1 && (
+          <Link className="underline" href={`${base}?match=${match - 1}`}>
+            Previous
+          </Link>
+        )}
+        <form action={base} className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
+            Match
+            <input
+              className="w-24"
+              type="number"
+              name="match"
+              min={1}
+              max={matchCount}
+              defaultValue={match}
+              required
+            />
+          </label>
+          <span>of {matchCount}</span>
+          <button className="action">Go</button>
+        </form>
+        {match < matchCount && (
+          <Link className="underline" href={`${base}?match=${match + 1}`}>
+            Next
+          </Link>
+        )}
+      </nav>
+      <MatchEditor
+        key={`${match}-${version}`}
+        roster={roster}
+        points={rules.data.placement}
+        multiplier={rules.data.kill_multiplier}
+        action={saveMatch.bind(null, id, groupId, match, version, object)}
+        screenshot={preview?.data?.signedUrl ?? null}
+      />
+      <Standings
+        title={`Match ${match} standings`}
+        rows={individual.data ?? []}
+      />
+      <Standings title="Overall standings" rows={overall.data ?? []} />
+      <details className="panel">
+        <summary className="cursor-pointer font-bold">Revision history</summary>
+        {revisions.data.length ? (
+          <ul className="mt-3 space-y-2">
+            {revisions.data.map((saved) => (
+              <li key={saved.version}>
+                Revision {saved.version} ·{" "}
+                {saved.submitted ? "Submitted" : "Draft"} ·{" "}
+                <time>{saved.created_at}</time>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-zinc-400">
+            No saved revisions for this match.
+          </p>
+        )}
+      </details>
+      <details className="panel">
+        <summary className="cursor-pointer font-bold">Manage roster</summary>
+        <div className="mt-4 grid gap-3">
+          {active.map((team) => (
+            <div
+              key={team.id}
+              className="grid gap-2 border-b border-zinc-800 pb-4"
+            >
+              <form
+                action={updateTeam.bind(null, id, groupId, team.id)}
+                className="flex flex-wrap items-end gap-2"
+              >
+                <label>
+                  Team name
+                  <input
+                    name="name"
+                    defaultValue={team.name}
+                    maxLength={80}
+                    required
+                  />
+                </label>
+                <button className="action">Rename</button>
+                <RemoveTeam name={team.name} />
+              </form>
+              <form
+                action={uploadTeamLogo.bind(null, id, team.id)}
+                className="flex flex-wrap items-end gap-2"
+              >
+                <label>
+                  Team logo
+                  <input
+                    type="file"
+                    name="logo"
+                    accept="image/png,image/jpeg,image/webp"
+                    required
+                  />
+                </label>
+                <button className="action">Upload logo</button>
+              </form>
+            </div>
+          ))}
+          {active.length < 12 && (
+            <form
+              action={updateTeam.bind(null, id, groupId, null)}
+              className="flex flex-wrap items-end gap-2"
+            >
+              <label>
+                New team
+                <input name="name" maxLength={80} required />
+              </label>
+              <button className="action">Add team</button>
+            </form>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}

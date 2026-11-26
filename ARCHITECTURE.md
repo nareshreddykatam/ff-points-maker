@@ -12,6 +12,8 @@ Run Next.js on loopback during development and use a dedicated Supabase Cloud de
 
 ## Workflows
 
+Scrim setup accepts custom integer placement points and defaults the editor fields to zero. The kill multiplier defaults to one. Matches are materialised lazily. Latest submitted revisions feed standings and subsequent drafts leave published scores in place. Ranking uses lowercase name with database C collation provisionally and a stable team ID only when all five product keys tie.
+
 - **Event and roadmap.** Use a shared event model for scrims and tournaments. A scrim can use one round and group internally. A tournament groups matches by round and records explicit links between qualifying groups and destination groups. Validate capacity and route configuration on the server before applying a roadmap update. Event History reads from the same authorised records.
 - **Slots and import.** Parse bounded Excel uploads as data, preview row-level validation and revalidate the submitted rows on the server. Commit allocation changes atomically. Represent a team separately from its slot so swaps and replacements preserve the team identity used by historical results.
 - **Match entry.** Preload the match roster and rules revision. Use client calculations for immediate feedback. Save via a database transaction that validates the roster, permission, positions and kills, and computes authoritative totals. Use a revision check to detect stale edits. Store screenshot references on matches and use short-lived authorised access to private objects. Track staged uploads so a failed result save can be retried or abandoned uploads cleaned up. A future recogniser can consume approved screenshot references and suggest values for human review.

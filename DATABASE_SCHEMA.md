@@ -6,6 +6,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000200` allows users to update their own optional display name via column grants and row-level security. The original signup trigger still provisions the profile row.
 
+## Phase 3 scrims migration
+
+`20261126000300` adds event ownership, groups, rules, teams, roster assignments and immutable result revisions. Match numbers are validated against the configured group count and materialised only when a result is saved. The ranking RPC aggregates submitted revisions under RLS. Screenshots and team logos use private event-scoped buckets.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

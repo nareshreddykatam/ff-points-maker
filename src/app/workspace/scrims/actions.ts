@@ -1,0 +1,156 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requireSession } from "@/lib/auth/session";
+import { integer, uuidPattern } from "@/lib/events/input";
+
+const home = "/workspace/scrims";
+const allowedImages = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export async function createScrim(form: FormData) {
+  const { client } = await requireSession();
+  const name = String(form.get("name") ?? "").trim();
+  const date = String(form.get("date") ?? "");
+  const matches = integer(form.get("matches"));
+  const teams = String(form.get("teams") ?? "")
+    .split(/\r?\n/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  const points = Array.from({ length: 12 }, (_, index) =>
+    integer(form.get(`p${index + 1}`)),
+  );
+  const multiplierRaw = String(form.get("multiplier") ?? "");
+  const multiplier = Number(multiplierRaw);
+  if (
+    !name ||
+    name.length > 120 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !matches ||
+    matches < 1 ||
+    teams.length < 1 ||
+    teams.length > 12 ||
+    teams.some((t) => t.length > 80) ||
+    new Set(teams.map((t) => t.toLowerCase())).size !== teams.length ||
+    points.some((n) => n === null) ||
+    !multiplierRaw ||
+    !Number.isFinite(multiplier) ||
+    multiplier < 0
+  )
+    redirect(home + "?notice=invalid");
+  const { data, error } = await client.rpc("create_scrim", {
+    event_name: name,
+    starts_on: date,
+    matches,
+    team_names: teams,
+    points,
+    multiplier,
+  });
+  if (error || !data) redirect(home + "?notice=failed");
+  redirect(`${home}/${data}`);
+}
+
+export async function saveMatch(
+  eventId: string,
+  groupId: string,
+  match: number,
+  version: number,
+  existingScreenshot: string | null,
+  form: FormData,
+) {
+  const { client } = await requireSession();
+  const path = `${home}/${eventId}?match=${match}`;
+  const ids = form.getAll("team");
+  const finalize = form.get("status") === "submit";
+  const rows = ids.map((id) => ({
+    team_id: String(id),
+    placement: integer(form.get(`placement-${id}`)),
+    kills: integer(form.get(`kills-${id}`)),
+  }));
+  const places = rows.flatMap((row) =>
+    row.placement === null ? [] : [row.placement],
+  );
+  if (
+    !rows.length ||
+    rows.length > 12 ||
+    new Set(ids).size !== ids.length ||
+    rows.some(
+      (row) =>
+        !uuidPattern.test(row.team_id) ||
+        (row.placement !== null && (row.placement < 1 || row.placement > 12)) ||
+        (row.kills !== null && row.kills < 0) ||
+        (finalize && (row.kills === null || row.placement === null)),
+    ) ||
+    new Set(places).size !== places.length
+  )
+    redirect(path + "&notice=invalid");
+  let object = existingScreenshot;
+  const image = form.get("screenshot");
+  if (image instanceof File && image.size > 0) {
+    if (image.size > 10485760 || !allowedImages.has(image.type))
+      redirect(path + "&notice=image");
+    object = `${eventId}/${groupId}/${match}/${crypto.randomUUID()}`;
+    const { error } = await client.storage
+      .from("match-screenshots")
+      .upload(object, image, { contentType: image.type });
+    if (error) redirect(path + "&notice=image");
+  }
+  const { error } = await client.rpc("save_match", {
+    target_group: groupId,
+    match_no: match,
+    expected_version: version,
+    finalize,
+    rows,
+    screenshot: object,
+  });
+  redirect(
+    path + "&notice=" + (error ? "conflict" : finalize ? "submitted" : "draft"),
+  );
+}
+
+export async function updateTeam(
+  eventId: string,
+  groupId: string,
+  teamId: string | null,
+  form: FormData,
+) {
+  const { client } = await requireSession();
+  const remove = form.get("mode") === "remove";
+  const name = String(form.get("name") ?? "").trim();
+  if (!remove && (!name || name.length > 80))
+    redirect(`${home}/${eventId}?notice=invalid`);
+  const { error } = await client.rpc("update_scrim_team", {
+    target_group: groupId,
+    team_key: teamId,
+    team_name: name,
+    remove_team: remove,
+  });
+  redirect(`${home}/${eventId}?notice=${error ? "team-error" : "team-saved"}`);
+}
+
+export async function uploadTeamLogo(
+  eventId: string,
+  teamId: string,
+  form: FormData,
+) {
+  const { client } = await requireSession();
+  const path = `${home}/${eventId}`;
+  const logo = form.get("logo");
+  if (
+    !(logo instanceof File) ||
+    logo.size === 0 ||
+    logo.size > 2097152 ||
+    !allowedImages.has(logo.type)
+  )
+    redirect(path + "?notice=image");
+  const object = `${eventId}/teams/${teamId}/${crypto.randomUUID()}`;
+  const upload = await client.storage
+    .from("event-branding")
+    .upload(object, logo, { contentType: logo.type });
+  if (upload.error) redirect(path + "?notice=image");
+  const { error } = await client.rpc("set_team_logo", {
+    event: eventId,
+    team: teamId,
+    object_path: object,
+  });
+  redirect(path + "?notice=" + (error ? "team-error" : "team-saved"));
+}

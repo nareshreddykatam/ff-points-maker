@@ -8,7 +8,7 @@ FF Points Maker is the working name for a responsive desktop and mobile Free Fir
 
 - Paid slots initially mean manually added direct-entry teams. Payment collection and payment gateway integration are outside the initial version. Slot capacity, eligibility, and replacement effects remain open under B6.
 - Initial score entry is manual with a large screenshot preview. Automatic screenshot recognition is a future feature.
-- The exact five-level ranking order below remains approved. Locale and complete ties remain open under B4.
+- The exact five-level ranking order below remains approved. The internal ID resolves complete ties. Locale remains open under B4.
 - The implementation brief authorises Phases 2–9 and specifies a stable internal ID as the final fallback when all five ranking keys match. It authorises manual payment status for direct entries, with no payment collection.
 
 | Area                        | Required behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
