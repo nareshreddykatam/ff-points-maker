@@ -1,0 +1,4 @@
+project_id = "ff-points-maker"
+
+[db.seed]
+enabled = false

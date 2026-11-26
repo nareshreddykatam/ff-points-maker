@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createClient } from "@supabase/supabase-js";
+import { readSupabaseConfig } from "../src/lib/supabase/config.ts";
+
+const { url, publishableKey } = readSupabaseConfig(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
+
+assert.match(new URL(url).origin, /^https:\/\/[a-z0-9]+\.supabase\.co$/);
+assert.ok(
+  publishableKey.startsWith("sb_publishable_"),
+  "Use the project's publishable key.",
+);
+
+const client = createClient(url, publishableKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+  global: {
+    fetch: (input, init) =>
+      fetch(input, { ...init, signal: AbortSignal.timeout(15_000) }),
+  },
+});
+
+for (const relation of [
+  "profiles",
+  "platform_roles",
+  "organisations",
+  "organisation_members",
+  "member_permissions",
+]) {
+  test(`cloud Data API denies anonymous reads of ${relation}`, async () => {
+    const { data, error, status } = await client
+      .from(relation)
+      .select("*")
+      .limit(1);
+    assert.ok(
+      [401, 403].includes(status) && error?.code === "42501",
+      `Expected a PostgreSQL privilege denial for ${relation}. Got HTTP ${status} (${error?.code ?? "no SQLSTATE"}).`,
+    );
+    assert.equal(data, null);
+  });
+}

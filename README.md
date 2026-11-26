@@ -1,0 +1,71 @@
+# FF Points Maker
+
+The local application uses the linked Supabase Cloud development project.
+
+## Application
+
+Use Node.js 24 LTS, npm, and Git. In a terminal with these programs on its PATH, run:
+
+```text
+npm ci
+npm run dev
+```
+
+If an embedded Windows terminal cannot find installed tools, open a fresh Windows Terminal or Command Prompt and check `node --version`, `npm --version`, and `git --version` there. Restart the desktop app if only its child shell lacks PATH.
+
+Open http://127.0.0.1:3000. Protected workspace routes redirect to the login page.
+
+## Google sign-in
+
+In Google Cloud, configure the OAuth consent screen and create a Web application OAuth client. Use `https://djfdmekbrgzblaydxtlo.supabase.co/auth/v1/callback` as the Google authorised redirect URI. If the consent screen is in testing mode, add the accounts that will sign in as test users. In Supabase Authentication → Sign In / Providers, enable Google and enter the client ID and secret. Under Authentication → URL Configuration, add `http://127.0.0.1:3000/auth/callback` as a redirect URL. Use the numeric loopback address to match the application origin. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+
+```text
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+```
+
+## Supabase Cloud development setup
+
+1. Create a dedicated development project in the [Supabase Dashboard](https://supabase.com/dashboard). Save its database password in your password manager. Keep the Data API enabled for integration checks.
+2. Open **Connect** and copy the Project URL and publishable key into the Git-ignored `.env.local` file. **Settings → API Keys** also lists the key. These are the two application values. Keep database passwords and CLI tokens in the password manager or CLI sign-in flow. Secret and service-role keys are unnecessary for Phase 1. Do not paste credentials into chat. [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://<development-project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+3. In the project folder, sign in and link the development project. Use the project ref from the Dashboard and enter the database password if prompted. The commands below use Supabase CLI v2.118.0 syntax.
+
+```text
+supabase login
+supabase link --project-ref <development-project-ref>
+supabase migration list --linked
+supabase db push --linked --dry-run --skip-vault
+```
+
+4. Confirm the linked project matches the Dashboard ref and the dry run lists only the foundation migration on a fresh project. Investigate unexpected history or conflicts before applying anything. Cloud resets and deletions require explicit approval.
+
+```text
+supabase db push --linked --skip-vault
+supabase migration list --linked
+npm run test:cloud
+```
+
+The smoke test uses the publishable key and checks that the hosted Data API denies anonymous reads across the five foundation tables.
+
+5. After confirming the linked development ref, run the transactional pgTAP suite through the linked CLI. Check for the completion row, which is emitted after `finish(true)` succeeds.
+
+```text
+supabase db query --linked --file supabase/tests/database/foundation.test.sql -o json
+```
+
+For a direct PostgreSQL session, choose **Session pooler** in **Connect**, copy the host and username, and use the project SSL certificate. Enter the database password at the `psql` prompt. [Supabase psql connection guide](https://supabase.com/docs/guides/database/psql)
+
+```text
+psql -X -W -v ON_ERROR_STOP=1 "host=<session-pooler-host> port=5432 dbname=postgres user=postgres.<development-project-ref> sslmode=verify-full sslrootcert='<certificate-path>'" -f supabase/tests/database/foundation.test.sql
+```
+
+The suite uses synthetic users and transaction rollback. Assertion failures raise a SQL error. Local Supabase boot, local reset and container-specific checks are outside this workflow. Google OAuth and signed-in browser flows remain Phase 2 work.

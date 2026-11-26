@@ -1,0 +1,28 @@
+# Proposed architecture
+
+Phase 2 adds a protected workspace, Google PKCE callback, session refresh in the Next.js proxy and authenticated server-side profile actions. Google provider credentials belong in the Supabase Dashboard.
+
+## Application and deployment
+
+Use one Next.js App Router application with TypeScript and Tailwind CSS. Organise code around identity, organisations, events, slots, scoring, qualification, posters, and platform administration. Use server components for scoped reads and client components for the roadmap editor, import preview, screenshot viewer, score entry, and poster composition.
+
+Use Supabase Auth with Google OAuth and server-side cookie sessions. Resolve the actor and current workspace in a server-only data access layer. Authorise each action and route independently, then query using the user's session so RLS applies. Keep authenticated responses out of shared caches. [Next.js authentication guide](https://nextjs.org/docs/app/guides/authentication) · [Supabase Next.js Auth guide](https://supabase.com/docs/guides/auth/quickstarts/nextjs)
+
+Run Next.js on loopback during development and use a dedicated Supabase Cloud development project for database and API verification. Keep production credentials and data separate. Public website deployment requires separate approval. Evaluate free-tier usage limits, backups and recovery before choosing a production host.
+
+## Workflows
+
+- **Event and roadmap.** Use a shared event model for scrims and tournaments. A scrim can use one round and group internally. A tournament groups matches by round and records explicit links between qualifying groups and destination groups. Validate capacity and route configuration on the server before applying a roadmap update. Event History reads from the same authorised records.
+- **Slots and import.** Parse bounded Excel uploads as data, preview row-level validation and revalidate the submitted rows on the server. Commit allocation changes atomically. Represent a team separately from its slot so swaps and replacements preserve the team identity used by historical results.
+- **Match entry.** Preload the match roster and rules revision. Use client calculations for immediate feedback. Save via a database transaction that validates the roster, permission, positions and kills, and computes authoritative totals. Use a revision check to detect stale edits. Store screenshot references on matches and use short-lived authorised access to private objects. Track staged uploads so a failed result save can be retried or abandoned uploads cleaned up. A future recogniser can consume approved screenshot references and suggest values for human review.
+- **Standings and advancement.** Use a canonical database ranking query for match, group and event standings as applicable. Store raw kills separately from kill points. Advance teams using the same query and atomically record the source ranking, qualifiers, eliminations and destination assignments. Lock affected groups in a consistent order and make retries idempotent. Apply result eligibility and correction rules after approval of B3–B6.
+- **Poster rendering.** Produce an authorised export payload that includes a standings snapshot and immutable template version. Render downloadable high-resolution PNGs in the browser using Canvas to limit server compute. Verify bundled or licensed font loading, authorised asset access, image decoding, and memory use on representative mobile devices. Treat downloads as server-authorised operations even when the PNG is generated locally.
+- **Platform administration.** Separate platform permissions from organisation membership. Restrict admin operations to explicitly authorised endpoints, record grants and access changes in an audit trail, and define the initial Super Admin bootstrap during foundation.
+
+## Technical dependencies and validation
+
+- Use the Supabase CLI to preview and apply versioned development migrations. Run pgTAP through PostgreSQL and check anonymous denials through the hosted Data API. Roll back test fixtures. Cloud database resets and deletions require explicit approval.
+- The linked CLI Management API query ran the transactional pgTAP suite on the development project without a container runtime or a stored database password.
+- Obtain Supabase project access, Google OAuth client configuration, and hosting access during implementation. Resolve invite delivery requirements before choosing mail infrastructure.
+- Select and pin an Excel parser after reviewing supported formats, licensing, maintenance, resource limits and safe handling of untrusted archives. Select test tooling for domain logic, database/RLS and browser workflows during foundation.
+- Establish an image and font asset budget using poster and screenshot prototypes. Defer OCR and invite delivery provider selection to their dependent phases. The approved initial version records manually added direct entries without payment collection.

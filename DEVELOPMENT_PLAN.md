@@ -1,0 +1,45 @@
+# Development plan
+
+## Environment inspection
+
+The workspace was empty at initial inspection. The Codex command runner inherited no PATH or core Windows environment variables. Windows PowerShell reported `8009001d` and Node.js aborted during startup in that environment. Both ran when launched with process-only Windows and user directory variables and a scoped PATH. No system settings changed. The verified tools include Windows PowerShell 5.1, Node.js 24.18.1 LTS, npm 11.16.0, Git 2.55.0.windows.3 and PostgreSQL client 18.6. Git was initialised on `main`.
+
+Supabase CLI 2.118.0 is installed. During initial verification the CLI could not find Docker or Podman. The migration ran successfully on an isolated PostgreSQL 18.6 instance with minimal Supabase auth and bucket fixtures. The checks verified profile backfill and signup provisioning, private bucket definitions, tenant-scoped reads, grant integrity and denial of anonymous access, direct writes and self-promotion. The disposable instance was stopped afterward.
+
+The lint setup pins ESLint 9.39.5 because the current Next.js config includes plugins whose peer ranges end at ESLint 9. Revisit the pin when those plugins support a maintained major.
+
+The clean npm install, lint, formatting check, TypeScript check, two unit tests and production build passed. The production server returned HTTP 200 with the expected heading and stylesheet on loopback.
+
+Phase 1 verification completed on 2026-11-26 using `ff-points-maker-dev` (`djfdmekbrgzblaydxtlo`, Mumbai). The authenticated CLI confirmed the project was healthy and linked the checkout. The dry run listed only the foundation migration. Remote migration history recorded `20261126000100` after the push. The hosted Data API passed five anonymous-denial checks, and the linked CLI Management API query passed all 13 pgTAP assertions. A separate query confirmed zero persisted auth, organisation or Storage fixtures. Local Supabase boot, reset and container-specific checks are outside this workflow. Cloud resets and deletions require explicit approval. See the [Cloud runbook](README.md).
+
+## Phase gates
+
+| Phase                           | Scope                                                                                                                                                                                                   | Exit criteria                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation and database      | Verify toolchain, scaffold Next.js and Tailwind, configure environments, set up migrations and test harnesses. Implement the approved tenant-aware foundation and add feature tables with their phases. | The build passes. The development project records the foundation migration and passes baseline RLS, constraint and Data API checks.                   |
+| 2. Authentication and dashboard | Google sign-in and callback, profile, session handling and responsive dashboard with the five requested areas.                                                                                          | Sign-in, sign-out, expired sessions and protected routes verified.                                                                                    |
+| 3. Daily Scrims and scoring     | Scrim setup, roster and match navigation, screenshot upload with zoom and fullscreen, result entry and match/overall standings.                                                                         | Match-count and roster limits enforced, duplicate positions rejected, scoring and five-level ranking tested.                                          |
+| 4. Organisations and staff      | Ownership, invitations, granular permissions and scoped event access.                                                                                                                                   | Each permission tested independently, including revocation and cross-org database and Storage denial.                                                 |
+| 5. Roadmap and slots            | Visual roadmap, round and group setup, Excel preview/import, allocation, reshuffle, swap, edits and slot-list downloads. Add approved paid/direct entry and replacement behavior.                       | Import errors are actionable and concurrent allocation changes preserve capacity and history.                                                         |
+| 6. Qualification                | Route qualifying teams, mark eliminations and handle authorised overrides and approved correction workflows.                                                                                            | Advancement agrees with standings, honours cutoff rules and remains consistent on retries or concurrent writes.                                       |
+| 7. Posters and templates        | Branding, versioned templates, match and overall PNG export, public and restricted access.                                                                                                              | Required columns present, fonts and assets load, resolution and mobile rendering verified, revoked users cannot fetch new restricted export payloads. |
+| 8. Super Admin                  | User and organisation management, platform access and template availability and grants.                                                                                                                 | Privileged actions deny non-admin callers and audit records identify actor, action and target.                                                        |
+| 9. Testing and deployment       | Finish browser, database and deployment checks. Verify OAuth, quotas, operational monitoring and recovery.                                                                                              | Clean production build, staging smoke test, verified restore procedure and agreed launch criteria.                                                    |
+
+Automated checks begin in phase 1. Add fixtures for each tie-break level, differing kill multipliers, duplicate positions, 12/13 team boundaries, qualification cutoffs, retries, capacity conflicts and correction paths. Verify unauthorised actions across UI, server endpoints, database and Storage. Run browser checks on desktop and mobile for screenshot entry, roadmap editing and PNG export.
+
+## Approval and maintenance
+
+Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [README.md](README.md) for verification commands. Keep significant business decisions explicit and preserve the linked development database.
+
+## Implementation checklist
+
+- [x] Phase 1 foundation and Cloud verification.
+- [x] Phase 2 application implementation. The login page, unauthenticated workspace redirect, invalid callback redirect, production build and four Cloud profile policy assertions passed. Full Google sign-in and session refresh remain pending provider configuration.
+- [ ] Phase 3 scrims, match entry and standings.
+- [ ] Phase 4 organisations and permissions.
+- [ ] Phase 5 roadmap and slots.
+- [ ] Phase 6 qualification and correction controls.
+- [ ] Phase 7 branded posters and template access.
+- [ ] Phase 8 platform administration.
+- [ ] Phase 9 end-to-end verification and local release.
