@@ -4,6 +4,8 @@ FF Points Maker is the working name for a responsive desktop and mobile Free Fir
 
 ## Decisions approved on 2026-11-26
 
+- Local development opens the dashboard using dedicated demo identities. The normal authentication architecture remains available for a future release. Demo access is restricted to the development runtime and numeric loopback.
+
 - Phase 1 uses a dedicated Supabase Cloud development project and a locally served website. Cloud database resets and deletions require explicit approval.
 
 - Paid slots initially mean manually added direct-entry teams. Payment collection and payment gateway integration are outside the initial version. Slot capacity, eligibility, and replacement effects remain open under B6.

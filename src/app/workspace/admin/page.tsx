@@ -118,7 +118,7 @@ export default async function Admin({
 }: {
   searchParams: Promise<{ page?: string; notice?: string }>;
 }) {
-  const { client } = await requireSession();
+  const { client, demoRole } = await requireSession();
   const { page, notice } = await searchParams;
   const candidate = Number(page ?? 1);
   const current =
@@ -128,7 +128,18 @@ export default async function Admin({
   const { data, error } = await client.rpc("platform_overview", {
     page_no: current,
   });
-  if (error?.code === "42501") notFound();
+  if (error?.code === "42501") {
+    if (demoRole)
+      return (
+        <section className="panel max-w-xl">
+          <h1 className="text-2xl font-black">Platform access restricted</h1>
+          <p className="mt-3 text-zinc-300">
+            Switch to the Super Admin demo role to open this page.
+          </p>
+        </section>
+      );
+    notFound();
+  }
   if (error || !data) throw Error("Platform overview unavailable.");
   const { users, organisations, activity, templates } = data as {
     users: Account[];

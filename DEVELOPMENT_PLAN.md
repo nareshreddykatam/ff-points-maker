@@ -46,3 +46,4 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 - [ ] Configure the Google provider and verify an interactive Google sign-in and OAuth session refresh.
 - [ ] Confirm browser-managed PNG file save in a regular Windows browser. The headless runner cancels ordinary control downloads too. Canvas PNG output was verified directly.
 - [ ] Confirm the first Super Admin account and follow the bootstrap procedure in [SECURITY.md](SECURITY.md).
+- [x] Local demo access uses isolated owner, staff and scoped admin identities with no interactive sign-in. Production runtime lockout verified. Migration `20261126001000` isolates demo administration.

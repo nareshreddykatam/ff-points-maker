@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 import { readSupabaseConfig } from "@/lib/supabase/config";
+import { allowsLocalDemo, demoCookie, isDemoRole } from "@/lib/auth/demo";
 
 export async function proxy(request: NextRequest) {
   const { url, publishableKey } = readSupabaseConfig(
@@ -21,7 +22,41 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await client.auth.getClaims();
+  const demo = allowsLocalDemo(
+    process.env.NODE_ENV,
+    process.env.FF_LOCAL_DEMO,
+    request.headers.get("host"),
+    request.headers.get("x-forwarded-host"),
+  );
+  const { data } = await client.auth.getClaims();
+  if (demo) {
+    const selected = request.cookies.get(demoCookie)?.value;
+    const role = isDemoRole(selected) ? selected : "owner";
+    const prefix = `FF_DEMO_${role.toUpperCase()}`;
+    const email = process.env[prefix + "_EMAIL"];
+    const password = process.env[prefix + "_PASSWORD"];
+    const identity = process.env[prefix + "_ID"];
+    if (!email || !password || !identity) {
+      return new NextResponse(
+        "Local demo identities are missing. See README.md.",
+        { status: 503 },
+      );
+    }
+    if (data?.claims.sub !== identity) {
+      const result = await client.auth.signInWithPassword({ email, password });
+      if (result.error || result.data.user?.id !== identity) {
+        return new NextResponse(
+          "The local demo session could not be started.",
+          { status: 503 },
+        );
+      }
+    }
+    request.headers.set("x-ff-local-demo-role", role);
+    // Preserve refreshed cookies while forwarding the trusted local role.
+    const next = NextResponse.next({ request });
+    for (const cookie of response.cookies.getAll()) next.cookies.set(cookie);
+    response = next;
+  }
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

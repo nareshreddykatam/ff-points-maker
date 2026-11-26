@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "dev:demo": "node scripts/start-demo.mjs",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
@@ -17,11 +18,13 @@
     "test": "node --test",
     "test:cloud": "node --env-file=.env.local --test scripts/check-cloud.mjs",
     "test:browser": "node scripts/check-browser.mjs",
+    "test:browser:demo": "node scripts/check-demo.mjs",
     "test:browser:signed-in": "node --env-file=.env.local scripts/check-signed-in.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
+    "fflate": "0.8.3",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

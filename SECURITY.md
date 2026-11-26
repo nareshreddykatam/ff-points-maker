@@ -1,5 +1,11 @@
 # Operational access
 
+## Local demo boundary
+
+The local launcher requires explicit opt-in, Next.js development mode and the numeric loopback host. Requests use genuine Supabase sessions belonging to three synthetic identities. Demo passwords remain server-side. The role switch accepts same-origin POST requests and sets an HttpOnly role preference. Production rejects demo sessions and disables the switch.
+
+Demo admin powers are limited in PostgreSQL to demo users, organisations, audit records and templates. Demo users cannot join normal organisations through invitations, and normal users cannot redeem demo invitations or access demo templates. The account is separate from the platform Super Admin provisioning below.
+
 ## Initial Super Admin
 
 Confirm the project ref is `djfdmekbrgzblaydxtlo`. Ask the explicitly approved administrator to sign in with Google first. In the Supabase Dashboard, verify the signed-in account's email and UUID. In the SQL Editor for this development project, substitute that exact UUID and email in the following reviewed statement.

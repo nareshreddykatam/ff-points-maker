@@ -3,6 +3,7 @@
 @layer base {
   body {
     @apply bg-zinc-950 text-zinc-50 antialiased;
+    color-scheme: dark;
   }
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-lime-300;
@@ -10,17 +11,31 @@
   label {
     @apply grid gap-2 text-sm font-medium;
   }
-  input,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select {
-    @apply rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2;
+    @apply min-w-0 max-w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2;
+  }
+  input[type="checkbox"],
+  input[type="range"],
+  input[type="radio"] {
+    accent-color: #bef264;
+  }
+  textarea {
+    @apply min-w-0 max-w-full;
+  }
+  thead {
+    @apply text-zinc-300;
+  }
+  tbody tr {
+    @apply transition-colors hover:bg-zinc-800/40;
   }
 }
 
 @layer components {
   .action {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-lime-300 px-4 py-2 font-bold text-zinc-950 transition-colors hover:bg-lime-200;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-lime-300 px-4 py-2 font-bold text-zinc-950 transition-colors hover:bg-lime-200 disabled:cursor-not-allowed;
   }
   .panel {
-    @apply rounded-lg border border-zinc-800 bg-zinc-900 p-5 sm:p-6;
+    @apply min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-6;
   }
 }

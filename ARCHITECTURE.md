@@ -2,6 +2,8 @@
 
 Phase 2 adds a protected workspace, Google PKCE callback, session refresh in the Next.js proxy and authenticated server-side profile actions. Google provider credentials belong in the Supabase Dashboard.
 
+The local demo flows through the same SSR sessions and RLS as interactive authentication. A development-only launcher supplies server-side credentials for the selected test role, verifies loopback, and obtains its Supabase session. The production runtime retains the existing authentication path.
+
 ## Application and deployment
 
 Use one Next.js App Router application with TypeScript and Tailwind CSS. Organise code around identity, organisations, events, slots, scoring, qualification, posters, and platform administration. Use server components for scoped reads and client components for the roadmap editor, import preview, screenshot viewer, score entry, and poster composition.

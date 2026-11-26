@@ -34,6 +34,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000900` adds RLS-scoped progress and workspace overview queries. An active event has remaining matches. Draft tournaments do not count as active. Completed matches are submitted scrim results or latest approved tournament submissions.
 
+## Local demo migration
+
+`20261126001000` scopes demo administration and template access, restricts invitations to the same demo or normal realm, and guards template asset writes by template ownership scope. The three test identities use trusted Auth app metadata. Normal platform roles keep the original separation from organisation roles.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

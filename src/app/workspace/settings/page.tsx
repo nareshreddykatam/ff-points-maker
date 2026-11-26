@@ -15,7 +15,7 @@ export default async function Settings({
   searchParams: Promise<{ notice?: string }>;
 }) {
   const { notice } = await searchParams;
-  const { client, userId, email } = await requireSession();
+  const { client, userId, email, demoRole } = await requireSession();
   const { data, error } = await client
     .from("profiles")
     .select("display_name")
@@ -26,7 +26,11 @@ export default async function Settings({
       <h1 className="mb-6 text-4xl font-black tracking-tight">Settings</h1>
       <section className="panel max-w-xl">
         <h2 className="mb-4 text-xl font-bold">Profile</h2>
-        {email && <p className="mb-4 break-all text-zinc-300">{email}</p>}
+        {demoRole ? (
+          <p className="mb-4 text-zinc-300">Local demo profile</p>
+        ) : (
+          email && <p className="mb-4 break-all text-zinc-300">{email}</p>
+        )}
         {notice && Object.hasOwn(notices, notice) && (
           <p role="status" className="mb-4">
             {notices[notice]}
@@ -47,11 +51,13 @@ export default async function Settings({
             <button className="action justify-self-start">Save profile</button>
           </form>
         )}
-        <form action={signOut} className="mt-6">
-          <button className="min-h-11 cursor-pointer font-semibold underline">
-            Sign out
-          </button>
-        </form>
+        {!demoRole && (
+          <form action={signOut} className="mt-6">
+            <button className="min-h-11 cursor-pointer font-semibold underline">
+              Sign out
+            </button>
+          </form>
+        )}
       </section>
     </>
   );

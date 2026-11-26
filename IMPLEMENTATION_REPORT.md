@@ -1,5 +1,13 @@
 # FF Points Maker local implementation
 
+## Direct dashboard update
+
+The development server opens the dashboard at `http://127.0.0.1:3002` and provides owner, staff and demo-scoped Super Admin roles from the sidebar. It uses the same Supabase sessions, RLS and permissions as the regular application. The production binary rejected demo access even when launched with the demo variables.
+
+Migration `20261126001000` restricts demo administration and invitations at the database level. The XLSX export provides a real workbook with formula-like cells written as text. The browser round-tripped a workbook through the tournament UI and verified the two exported team names after allocation.
+
+The local browser test covered desktop, tablet and mobile views, the three demo roles, tournament scoring and qualification, scrim screenshot upload, result drafts, standings, settings and history. It captured and validated the 1920×1080 PNG produced by pressing Download PNG. The operating system's file-save behavior is a separate acceptance check because headless Chrome canceled ordinary downloads in this environment.
+
 ## Application
 
 The local release implements the protected dashboard, profile settings, scrim and tournament scoring, team and organisation management, tournament roadmaps, qualification, poster exports and platform template administration. RLS scopes reads to the current actor. Sensitive writes use database RPCs with explicit permission checks.
@@ -16,7 +24,7 @@ Cloud migrations `20261126000100` through `20261126000900` were applied to `ff-p
 
 ## Release gates
 
-- Google OAuth is disabled in the development project. Enable the provider and configure its redirect allowlist before interactive sign-in and refresh testing. [Google setup](README.md#google-sign-in)
+- Google OAuth stays disabled for the local demo. Configure it only if interactive sign-in is reinstated. [Google setup](README.md#google-sign-in-for-future-authenticated-deployments)
 - Bootstrap a verified administrator only after the account is explicitly approved. [Super Admin procedure](SECURITY.md#initial-super-admin)
 - The full tournament, Excel import, admin and staff workflows were covered at database or build level where applicable. Additional interactive browser coverage remains open.
 - Public deployment was outside this task. Production readiness still requires live OAuth verification, operational monitoring, retention and recovery decisions.

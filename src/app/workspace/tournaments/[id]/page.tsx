@@ -436,9 +436,9 @@ export default async function Tournament({
           {can("download_tables") && (
             <a
               className="action"
-              href={`/workspace/tournaments/${id}/slots.csv`}
+              href={`/workspace/tournaments/${id}/slots.xlsx`}
             >
-              Download CSV slots
+              Download Excel slots
             </a>
           )}
         </div>

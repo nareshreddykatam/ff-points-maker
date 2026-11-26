@@ -4,6 +4,10 @@ The local application uses the linked Supabase Cloud development project.
 
 ## Application
 
+### Local demo
+
+Run `npm run dev:demo` and open [the dashboard](http://127.0.0.1:3002). The sidebar switches between the preconfigured owner, staff and demo Super Admin. Google setup is unnecessary for this mode. The ignored `.env.demo.local` file contains only the dedicated demo account identities and passwords. Keep it local and out of Git. The command binds the development server to numeric loopback. A production build always requires the normal authentication flow.
+
 Use Node.js 24 LTS, npm, and Git. In a terminal with these programs on its PATH, run:
 
 ```text
@@ -15,7 +19,7 @@ If an embedded Windows terminal cannot find installed tools, open a fresh Window
 
 Open http://127.0.0.1:3000. Protected workspace routes redirect to the login page. If you run on a different port, set `APP_ORIGIN` to the exact loopback origin and allow that origin's callback in Supabase.
 
-## Google sign-in
+## Google sign-in for future authenticated deployments
 
 In Google Cloud, configure the OAuth consent screen and create a Web application OAuth client. Use `https://djfdmekbrgzblaydxtlo.supabase.co/auth/v1/callback` as the Google authorised redirect URI. If the consent screen is in testing mode, add the accounts that will sign in as test users. In Supabase Authentication → Sign In / Providers, enable Google and enter the client ID and secret. Under Authentication → URL Configuration, add `http://127.0.0.1:3000/auth/callback` as a redirect URL. Use the numeric loopback address to match the application origin. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 

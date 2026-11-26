@@ -1,4 +1,7 @@
 import { signIn } from "./actions";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { allowsLocalDemo } from "@/lib/auth/demo";
 
 const notices: Record<string, string> = {
   "sign-in": "Sign in to open your workspace.",
@@ -12,6 +15,16 @@ export default async function Login({
 }: {
   searchParams: Promise<{ notice?: string }>;
 }) {
+  const request = await headers();
+  if (
+    allowsLocalDemo(
+      process.env.NODE_ENV,
+      process.env.FF_LOCAL_DEMO,
+      request.get("host"),
+      request.get("x-forwarded-host"),
+    )
+  )
+    redirect("/workspace");
   const { notice } = await searchParams;
   return (
     <main className="grid min-h-dvh place-items-center px-6 py-16">
