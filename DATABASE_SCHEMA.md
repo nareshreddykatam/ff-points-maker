@@ -26,6 +26,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000700` adds immutable template versions, per-account grants and an export RPC that checks both template and tenant access. Public templates are currently available to signed-in users. Assets are private and short-lived signed URLs are generated only after access checks.
 
+## Phase 8 platform administration migration
+
+`20261126000800` adds role-gated platform directory, template publication and version management, user grants and platform audit records. Platform directory responses contain account and organisation metadata. Access to private event content still goes through tenant policies.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.
