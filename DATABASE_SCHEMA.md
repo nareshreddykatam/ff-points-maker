@@ -14,6 +14,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000400` adds invitation hashes, expiry and redemption state, activity auditing, private organisation logos, and organisation-scoped scrim creation. An owner provisions membership atomically. Invitations are one-time codes bound to a confirmed Google account email. Staff start without grants. Owner transfer remains open.
 
+## Phase 5 tournament migration
+
+`20261126000500` adds ordered rounds, per-group configuration, capacity reservations and explicit next-round routes. Registered teams count toward the initial slot limit. Direct entries use remaining destination capacity and support manual payment status. Slot changes record prior assignments in audit data.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

@@ -38,7 +38,7 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 - [x] Phase 2 application implementation. The login page, unauthenticated workspace redirect, invalid callback redirect, production build and four Cloud profile policy assertions passed. Full Google sign-in and session refresh remain pending provider configuration.
 - [x] Phase 3 scrim setup, roster and logo actions, screenshot editor, result revisions and standings. Migration `20261126000300`, production build and 12 Cloud pgTAP assertions passed. Signed-in file and result entry browser checks remain pending Google configuration. Poster exports are tracked in Phase 7.
 - [x] Phase 4 organisation settings, private branding, staff directory, invitations, permission changes and scoped scrim creation. Migration `20261126000400`, build and nine Cloud pgTAP assertions passed.
-- [ ] Phase 5 roadmap and slots.
+- [x] Phase 5 roadmap, publication, XLSX preview and mapping, registration, allocation, swaps, replacements, manual payments and CSV. Migration `20261126000500`, build and eight Cloud assertions passed. The browser parser accepts the first XLSX sheet and imports complete valid batches.
 - [ ] Phase 6 qualification and correction controls.
 - [ ] Phase 7 branded posters and template access.
 - [ ] Phase 8 platform administration.
