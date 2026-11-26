@@ -7,7 +7,7 @@ import { integer, uuidPattern } from "@/lib/events/input";
 const home = "/workspace/scrims";
 const allowedImages = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export async function createScrim(form: FormData) {
+export async function createScrim(organisation: string | null, form: FormData) {
   const { client } = await requireSession();
   const name = String(form.get("name") ?? "").trim();
   const date = String(form.get("date") ?? "");
@@ -37,14 +37,17 @@ export async function createScrim(form: FormData) {
     multiplier < 0
   )
     redirect(home + "?notice=invalid");
-  const { data, error } = await client.rpc("create_scrim", {
+  const input = {
     event_name: name,
     starts_on: date,
     matches,
     team_names: teams,
     points,
     multiplier,
-  });
+  };
+  const { data, error } = organisation
+    ? await client.rpc("create_org_scrim", { ...input, target: organisation })
+    : await client.rpc("create_scrim", input);
   if (error || !data) redirect(home + "?notice=failed");
   redirect(`${home}/${data}`);
 }

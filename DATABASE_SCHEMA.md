@@ -10,6 +10,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000300` adds event ownership, groups, rules, teams, roster assignments and immutable result revisions. Match numbers are validated against the configured group count and materialised only when a result is saved. The ranking RPC aggregates submitted revisions under RLS. Screenshots and team logos use private event-scoped buckets.
 
+## Phase 4 organisation migration
+
+`20261126000400` adds invitation hashes, expiry and redemption state, activity auditing, private organisation logos, and organisation-scoped scrim creation. An owner provisions membership atomically. Invitations are one-time codes bound to a confirmed Google account email. Staff start without grants. Owner transfer remains open.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.
