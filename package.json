@@ -15,7 +15,9 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "test:cloud": "node --env-file=.env.local --test scripts/check-cloud.mjs"
+    "test:cloud": "node --env-file=.env.local --test scripts/check-cloud.mjs",
+    "test:browser": "node scripts/check-browser.mjs",
+    "test:browser:signed-in": "node --env-file=.env.local scripts/check-signed-in.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -33,6 +35,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "1.65.1",
     "prettier": "3.10.1",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"

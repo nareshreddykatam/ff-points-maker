@@ -30,6 +30,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000800` adds role-gated platform directory, template publication and version management, user grants and platform audit records. Platform directory responses contain account and organisation metadata. Access to private event content still goes through tenant policies.
 
+## Phase 9 workspace migration
+
+`20261126000900` adds RLS-scoped progress and workspace overview queries. An active event has remaining matches. Draft tournaments do not count as active. Completed matches are submitted scrim results or latest approved tournament submissions.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

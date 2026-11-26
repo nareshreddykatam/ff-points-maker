@@ -10,6 +10,8 @@ Use Supabase Auth with Google OAuth and server-side cookie sessions. Resolve the
 
 Run Next.js on loopback during development and use a dedicated Supabase Cloud development project for database and API verification. Keep production credentials and data separate. Public website deployment requires separate approval. Evaluate free-tier usage limits, backups and recovery before choosing a production host.
 
+The workspace now provides live summary metrics and event history from RLS-scoped queries. Local release verification uses Chrome at desktop and mobile sizes. Cloud integration verification runs through versioned, transactional SQL suites and the hosted Data API.
+
 ## Workflows
 
 Scrim setup accepts custom integer placement points and defaults the editor fields to zero. The kill multiplier defaults to one. Matches are materialised lazily. Latest submitted revisions feed standings and subsequent drafts leave published scores in place. Ranking uses lowercase name with database C collation provisionally and a stable team ID only when all five product keys tie.

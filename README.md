@@ -13,7 +13,7 @@ npm run dev
 
 If an embedded Windows terminal cannot find installed tools, open a fresh Windows Terminal or Command Prompt and check `node --version`, `npm --version`, and `git --version` there. Restart the desktop app if only its child shell lacks PATH.
 
-Open http://127.0.0.1:3000. Protected workspace routes redirect to the login page.
+Open http://127.0.0.1:3000. Protected workspace routes redirect to the login page. If you run on a different port, set `APP_ORIGIN` to the exact loopback origin and allow that origin's callback in Supabase.
 
 ## Google sign-in
 
@@ -29,7 +29,7 @@ npm run build
 
 ## Supabase Cloud development setup
 
-1. Create a dedicated development project in the [Supabase Dashboard](https://supabase.com/dashboard). Save its database password in your password manager. Keep the Data API enabled for integration checks.
+1. Use the existing dedicated development project `ff-points-maker-dev` (`djfdmekbrgzblaydxtlo`, Mumbai). Keep the Data API enabled for integration checks. [Supabase Dashboard](https://supabase.com/dashboard)
 2. Open **Connect** and copy the Project URL and publishable key into the Git-ignored `.env.local` file. **Settings → API Keys** also lists the key. These are the two application values. Keep database passwords and CLI tokens in the password manager or CLI sign-in flow. Secret and service-role keys are unnecessary for Phase 1. Do not paste credentials into chat. [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 
 ```dotenv
@@ -46,7 +46,7 @@ supabase migration list --linked
 supabase db push --linked --dry-run --skip-vault
 ```
 
-4. Confirm the linked project matches the Dashboard ref and the dry run lists only the foundation migration on a fresh project. Investigate unexpected history or conflicts before applying anything. Cloud resets and deletions require explicit approval.
+4. Confirm the linked project matches the Dashboard ref and the dry run lists only the migrations you reviewed. Investigate unexpected history or conflicts before applying anything. Cloud resets and deletions require explicit approval.
 
 ```text
 supabase db push --linked --skip-vault
@@ -54,7 +54,7 @@ supabase migration list --linked
 npm run test:cloud
 ```
 
-The smoke test uses the publishable key and checks that the hosted Data API denies anonymous reads across the five foundation tables.
+The smoke test uses the publishable key and checks hosted Data API denials across the foundation and feature tables.
 
 5. After confirming the linked development ref, run the transactional pgTAP suite through the linked CLI. Check for the completion row, which is emitted after `finish(true)` succeeds.
 
@@ -68,4 +68,4 @@ For a direct PostgreSQL session, choose **Session pooler** in **Connect**, copy 
 psql -X -W -v ON_ERROR_STOP=1 "host=<session-pooler-host> port=5432 dbname=postgres user=postgres.<development-project-ref> sslmode=verify-full sslrootcert='<certificate-path>'" -f supabase/tests/database/foundation.test.sql
 ```
 
-The suite uses synthetic users and transaction rollback. Assertion failures raise a SQL error. Local Supabase boot, local reset and container-specific checks are outside this workflow. Google OAuth and signed-in browser flows remain Phase 2 work.
+The suites use synthetic users and transaction rollback. Assertion failures raise a SQL error. Local Supabase boot, reset and container-specific checks are outside this workflow. See [TESTING.md](TESTING.md) for all suites and [SECURITY.md](SECURITY.md) for administrator provisioning.

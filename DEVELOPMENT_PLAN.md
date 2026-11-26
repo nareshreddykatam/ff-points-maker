@@ -42,4 +42,7 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 - [x] Phase 6 approved-only tournament scoring, preview, qualification and correction controls. Migration `20261126000600`, build and ten Cloud assertions passed. The 72-team fixture advanced exactly 36 distinct teams, with six recorded runs.
 - [x] Phase 7 poster templates, private branding, server-validated export payloads, three orientations and paginated PNG generation. Migration `20261126000700`, production build and five Cloud poster permission assertions passed. Signed-in Canvas checks remain in the release checklist.
 - [x] Phase 8 protected platform directory, template creation and publishing, version activation, per-user access and platform audit. Migration `20261126000800`, build and eight Cloud assertions passed. No real account has been provisioned as Super Admin.
-- [ ] Phase 9 end-to-end verification and local release.
+- [x] Phase 9 dashboard metrics, event history, roadmap progress and local release build. Migration `20261126000900` shipped. Desktop and mobile browser checks passed, including a signed-in scrim workflow using a disposable Supabase account.
+- [ ] Configure the Google provider and verify an interactive Google sign-in and OAuth session refresh.
+- [ ] Confirm browser-managed PNG file save in a regular Windows browser. The headless runner cancels ordinary control downloads too. Canvas PNG output was verified directly.
+- [ ] Confirm the first Super Admin account and follow the bootstrap procedure in [SECURITY.md](SECURITY.md).

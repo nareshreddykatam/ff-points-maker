@@ -331,8 +331,10 @@ export function PosterCanvas({
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = `ff-points-${kind}-${current + 1}.png`;
+      document.body.appendChild(anchor);
       anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     }, "image/png");
   }
   return (

@@ -38,8 +38,8 @@ export default async function Tournament({
     .eq("kind", "tournament")
     .maybeSingle();
   if (!event) notFound();
-  const [rounds, groups, routes, teams, slots, org, grants] = await Promise.all(
-    [
+  const [rounds, groups, routes, teams, slots, org, grants, progress] =
+    await Promise.all([
       client
         .from("tournament_rounds")
         .select("id,name,ordinal")
@@ -80,14 +80,15 @@ export default async function Tournament({
             .eq("organisation_id", event.organisation_id)
             .eq("user_id", userId)
         : null,
-    ],
-  );
+      client.rpc("group_progress", { target: id }),
+    ]);
   if (
     rounds.error ||
     groups.error ||
     routes.error ||
     teams.error ||
-    slots.error
+    slots.error ||
+    progress.error
   )
     throw Error("Tournament data is unavailable.");
   const owns = event.owner_id === userId || org?.data?.owner_id === userId;
@@ -99,6 +100,31 @@ export default async function Tournament({
     tournamentAction.bind(null, id, operation);
   const roundName = (round: string) =>
     rounds.data.find((row) => row.id === round)?.name ?? "Round";
+  const groupProgress = new Map<
+    string,
+    { completed: number; scheduled: number; qualified: boolean }
+  >(
+    (progress.data ?? []).map(
+      (row: {
+        group_id: string;
+        completed: number;
+        scheduled: number;
+        qualified: boolean;
+      }) => [row.group_id, row],
+    ),
+  );
+  const complete = (roundId: string) =>
+    groups.data
+      .filter((group) => group.round_id === roundId)
+      .every((group) => {
+        const status = groupProgress.get(group.id);
+        return (
+          status &&
+          status.completed === status.scheduled &&
+          (!group.qualifiers || status.qualified)
+        );
+      });
+  const currentRound = rounds.data.find((round) => !complete(round.id))?.id;
   const groupLabel = (key: string) => {
     const group = groups.data.find((g) => g.id === key);
     return group ? `${roundName(group.round_id)} · ${group.name}` : "Group";
@@ -189,6 +215,15 @@ export default async function Tournament({
               >
                 <h3 className="mb-3 text-lg font-bold text-lime-300">
                   {round.name}
+                  {event.published_at && (
+                    <span className="ml-2 text-xs text-zinc-300">
+                      {complete(round.id)
+                        ? "Completed"
+                        : currentRound === round.id
+                          ? "Current"
+                          : "Upcoming"}
+                    </span>
+                  )}
                   {index === rounds.data.length - 1 &&
                     event.published_at &&
                     " · Final"}
@@ -206,6 +241,9 @@ export default async function Tournament({
                           }
                           /{group.capacity} teams · {group.match_count} matches
                           · {group.qualifiers} qualifiers
+                          {" · "}
+                          {groupProgress.get(group.id)?.completed ?? 0}{" "}
+                          completed
                         </p>
                         {routes.data
                           .filter((route) => route.source_id === group.id)

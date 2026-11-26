@@ -32,6 +32,22 @@ for (const relation of [
   "organisations",
   "organisation_members",
   "member_permissions",
+  "events",
+  "event_groups",
+  "scoring_rules",
+  "event_teams",
+  "group_teams",
+  "result_revisions",
+  "match_results",
+  "organisation_invitations",
+  "audit_events",
+  "tournament_rounds",
+  "advancement_routes",
+  "qualification_runs",
+  "poster_templates",
+  "poster_template_versions",
+  "poster_template_grants",
+  "platform_audit_events",
 ]) {
   test(`cloud Data API denies anonymous reads of ${relation}`, async () => {
     const { data, error, status } = await client
