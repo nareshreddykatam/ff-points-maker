@@ -39,7 +39,7 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 - [x] Phase 3 scrim setup, roster and logo actions, screenshot editor, result revisions and standings. Migration `20261126000300`, production build and 12 Cloud pgTAP assertions passed. Signed-in file and result entry browser checks remain pending Google configuration. Poster exports are tracked in Phase 7.
 - [x] Phase 4 organisation settings, private branding, staff directory, invitations, permission changes and scoped scrim creation. Migration `20261126000400`, build and nine Cloud pgTAP assertions passed.
 - [x] Phase 5 roadmap, publication, XLSX preview and mapping, registration, allocation, swaps, replacements, manual payments and CSV. Migration `20261126000500`, build and eight Cloud assertions passed. The browser parser accepts the first XLSX sheet and imports complete valid batches.
-- [ ] Phase 6 qualification and correction controls.
+- [x] Phase 6 approved-only tournament scoring, preview, qualification and correction controls. Migration `20261126000600`, build and ten Cloud assertions passed. The 72-team fixture advanced exactly 36 distinct teams, with six recorded runs.
 - [ ] Phase 7 branded posters and template access.
 - [ ] Phase 8 platform administration.
 - [ ] Phase 9 end-to-end verification and local release.

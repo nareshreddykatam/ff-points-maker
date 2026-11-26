@@ -169,7 +169,15 @@ export default async function Scrim({
         roster={roster}
         points={rules.data.placement}
         multiplier={rules.data.kill_multiplier}
-        action={saveMatch.bind(null, id, groupId, match, version, object)}
+        action={saveMatch.bind(
+          null,
+          "scrim",
+          id,
+          groupId,
+          match,
+          version,
+          object,
+        )}
         screenshot={preview?.data?.signedUrl ?? null}
       />
       <Standings

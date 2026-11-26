@@ -18,6 +18,10 @@ The user approved the proposed model on 2026-11-26. The relationship map include
 
 `20261126000500` adds ordered rounds, per-group configuration, capacity reservations and explicit next-round routes. Registered teams count toward the initial slot limit. Direct entries use remaining destination capacity and support manual payment status. Slot changes record prior assignments in audit data.
 
+## Phase 6 qualification migration
+
+`20261126000600` adds approval metadata, transactional qualification snapshots and correction resolutions. Qualification locks the tournament and affected groups, requires all latest submitted matches approved and returns the original snapshot on retry.
+
 ## Phase 1 migration
 
 Version `20261126000100` was applied to the dedicated Cloud development project on 2026-11-26. All 13 pgTAP assertions passed, all five anonymous Data API checks passed, and a follow-up query found zero persisted auth, organisation and Storage fixtures.

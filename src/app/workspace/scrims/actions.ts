@@ -53,6 +53,7 @@ export async function createScrim(organisation: string | null, form: FormData) {
 }
 
 export async function saveMatch(
+  kind: "scrim" | "tournament",
   eventId: string,
   groupId: string,
   match: number,
@@ -61,7 +62,10 @@ export async function saveMatch(
   form: FormData,
 ) {
   const { client } = await requireSession();
-  const path = `${home}/${eventId}?match=${match}`;
+  const path =
+    kind === "tournament"
+      ? `/workspace/tournaments/${eventId}/${groupId}?match=${match}`
+      : `${home}/${eventId}?match=${match}`;
   const ids = form.getAll("team");
   const finalize = form.get("status") === "submit";
   const rows = ids.map((id) => ({
@@ -106,7 +110,12 @@ export async function saveMatch(
     screenshot: object,
   });
   redirect(
-    path + "&notice=" + (error ? "conflict" : finalize ? "submitted" : "draft"),
+    path +
+      "&notice=" +
+      (error ? "conflict" : finalize ? "submitted" : "draft") +
+      (error?.code === "P0001"
+        ? "&detail=" + encodeURIComponent(error.message)
+        : ""),
   );
 }
 

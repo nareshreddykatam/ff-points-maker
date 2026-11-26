@@ -31,6 +31,8 @@ FF Points Maker is the working name for a responsive desktop and mobile Free Fir
 4. Placement points descending.
 5. Team name alphabetically A–Z.
 
+Tournament approvals require a complete match roster. Staff cannot approve their own submissions. The personal event owner or organisation owner can approve their own when operating alone. Approved corrections after finalisation require an explicit reason and preserve the advancement snapshot and existing slots.
+
 ## Open business decisions
 
 | ID  | Decision to approve                                                                                                                                                                                              |
