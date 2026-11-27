@@ -67,3 +67,24 @@ The isolated development scrim has six matches and 12 assigned teams. Slots 1 an
 The bulk browser run suggested five of the six verified pairs and one false candidate. Three suggestions for genuine pairs displayed kill conflicts. Pair 4/8 lacked two corroborated OCR groups, and the unrelated 5/12 pair exceeded the current threshold with two groups and conflicting scores. Both cases need stronger structural grouping evidence before repeatable acceptance. A real 1/3 pair was explicitly associated with the selected match and both sources reloaded from private storage. Evidence conflicts and unresolved identity rows were retained. An end-to-end verified result from the paired evidence was not established.
 
 The full 12-team roster, six verified match results, complete standings, player leaderboards and posters have not been accepted against independent ground truth. No accuracy above the measured samples is claimed.
+
+## Competitive acceptance continuation
+
+Reprocessed the same 15 supplied captures. The browser evaluated all 48 lobby name positions and all 66 result-image combinations. None of the six suggestions was assigned automatically.
+
+| Metric                                           | Correct | Incorrect | Uncertain | Missing |
+| ------------------------------------------------ | ------: | --------: | --------: | ------: |
+| Lobby slot labels                                |      12 |         0 |         0 |       0 |
+| Lobby name transcription, exact                  |       5 |         6 |        36 |       1 |
+| Lobby name transcription, normalized text        |       7 |         4 |        36 |       1 |
+| Pair suggestions against the six reference pairs |       6 |         0 |         0 |       0 |
+
+Name coverage was 11/48 unopposed OCR values. The 36 fields with disagreeing transcriptions stayed in review. This benchmark uses a visual transcription pass and does not demonstrate identity accuracy. Decorative aliases and fully verified player identities are still pending. Slot 3's fourth name was missing. The lower-left footer can clip the fourth player of a bottom card, including slot 11 in the last capture.
+
+The fixed left score crops recovered pair 4/8 with 18 of 20 similar digit shapes and only one corroborating OCR group. The previous unrelated suggestion 5/12 had 5 of 20 similar shapes and was excluded. All six true pairs had 16–20 supporting crops. The strongest unrelated candidate had 11 of 20. Four suggested pairs still had kill conflicts requiring review. No field was accepted based on image similarity.
+
+Two more rosters were manually reviewed and linked to the isolated event. Slots 2 and 8 required three and two edits or manual fills respectively. The four linked rosters survived refresh. The original and corrected names in this run were recorded in a local correction log outside Git.
+
+Placement, individual-kill and team-identification coverage outside the prior annotated sample remains unverified. The real event still lacks eight verified rosters, complete match drafts, and independently verified standings, leaderboard, Top Fraggers and poster outputs. No real results were published. Competitive second-person approval and field-level auditing across every publishing path remain pending.
+
+Verification passed for 19 unit tests, all 14 linked pgTAP suites, 32 hosted Data API checks, the desktop and mobile browser regressions, lint, formatting, TypeScript and the production build. Chromium received the authenticated PNG attachment. Native file saving was unavailable.

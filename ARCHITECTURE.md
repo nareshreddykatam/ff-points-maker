@@ -44,3 +44,7 @@ Layout OCR proposes numeric evidence using two yellow masks with the existing Te
 ### Persistent V4 recognition paths
 
 Reviewed lobby names resolve against a locked group slot in PostgreSQL and create a reusable roster and event snapshot in one transaction. Scoreboard OCR is recorded in the existing private screenshot attempt history. The audited editor rebuilds proposals after reload. Confirmed pairs share a batch ID within the selected match. Distinct numeric values remain unresolved when building the merged proposal.
+
+### Lobby transcription and pair suggestions
+
+Lobby names use bounded single-line crops with two luminance preprocessing variants alongside the existing OCR pass. Review retains alternative transcriptions without selecting between conflicting readings. Complementary scoreboard suggestions use alignment-tolerant masks of the twenty elimination cells in the fixed left panel. An organiser confirms the suggested pair for the selected match. Kill conflicts remain independent of pairing evidence.

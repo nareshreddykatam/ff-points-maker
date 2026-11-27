@@ -96,3 +96,11 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [ ] Finish full player annotation and resolve roster identity conflicts, particularly when complementary images produce different name crops for the same player.
 - [ ] Verify right-panel rank and partial row extraction for every readable placement. Improve the 4/8 pair miss and 5/12 false suggestion using cross-capture structural evidence.
 - [ ] Extend field-level review and second-person approval to all publishing paths. Complete all six matches, independent results comparison and poster verification in the isolated acceptance scrim.
+
+### Competitive acceptance continuation
+
+- [x] Benchmark all lobby name positions with alternate individual crops. Keep disagreements in review and confirm two additional rosters.
+- [x] Evaluate all 66 combinations of real result captures. Suggest the six known pairs with no false suggestions in this dataset.
+- [ ] Verify and persist the remaining eight rosters. Resolve decorative IGN differences and occluded names before linking an immutable snapshot.
+- [ ] Annotate placements, player identities and eliminations across all right panels. Assign the confirmed pairs to match numbers and verify all 72 team result rows before submitting.
+- [ ] Complete cross-path field evidence and optional second-person approval, then compare published standings, leaderboard, Top Fraggers and poster PNGs with independent ground truth.

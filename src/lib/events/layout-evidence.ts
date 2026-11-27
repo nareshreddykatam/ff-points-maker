@@ -5,11 +5,16 @@ export type Evidence = {
 };
 export type ScoreRow = {
   name?: Evidence;
+  alternateNames?: Evidence[];
   kills?: Evidence;
   alternateKills?: Evidence[];
 };
 export type ScreenGroup = { number: number; rows: ScoreRow[] };
-export type ScreenRead = { kind: "lobby" | "result"; groups: ScreenGroup[] };
+export type ScreenRead = {
+  kind: "lobby" | "result";
+  groups: ScreenGroup[];
+  signature?: number[][];
+};
 
 export function mergeFields(fields: Evidence[]) {
   const values = new Map<string, Evidence>();
@@ -49,7 +54,15 @@ export function mergeScreenGroups(
   return Array.from(byNumber, ([number, reads]) => ({
     number,
     players: Array.from({ length: 4 }, (_, index) => ({
-      name: mergeFields(reads.flatMap((rows) => rows[index]?.name ?? [])),
+      name: mergeFields(
+        reads.flatMap((rows) => {
+          const row = rows[index];
+          return [
+            ...(row?.name ? [row.name] : []),
+            ...(row?.alternateNames ?? []),
+          ];
+        }),
+      ),
       kills: mergeFields(reads.flatMap((rows) => killEvidence(rows[index]))),
     })),
   })).sort((a, b) => a.number - b.number);
@@ -97,4 +110,41 @@ export function compareResults(first: ScreenRead, second: ScreenRead) {
     if (names >= 2 && differentKills) conflictingGroups++;
   }
   return { supportingGroups, conflictingGroups };
+}
+
+export function compareEliminationShapes(
+  first: ScreenRead,
+  second: ScreenRead,
+) {
+  if (!first.signature || !second.signature) return null;
+  const a = first.signature,
+    b = second.signature;
+  if (a.length !== 20 || b.length !== 20) return null;
+  const bits = (source: number) => {
+    let count = 0;
+    for (let value = source; value; value &= value - 1) count++;
+    return count;
+  };
+  let close = 0,
+    comparable = 0;
+  for (const [i, rows] of a.entries()) {
+    const other = b[i];
+    const n = rows.reduce((sum, row) => sum + bits(row), 0),
+      m = other.reduce((sum, row) => sum + bits(row), 0);
+    if (n < 8 || m < 8) continue;
+    comparable++;
+    let best = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const shared = rows.reduce((acc, row, j) => {
+          const target = other[j + dy] ?? 0;
+          const shifted = dx < 0 ? target >> -dx : target << dx;
+          return acc + bits(row & shifted);
+        }, 0);
+        best = Math.max(best, (2 * shared) / (n + m));
+      }
+    }
+    if (best >= 0.67) close++;
+  }
+  return { close, comparable };
 }

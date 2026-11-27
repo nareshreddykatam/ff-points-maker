@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   compareResults,
+  compareEliminationShapes,
   mergeScreenGroups,
   type Evidence,
   type ScreenRead,
@@ -76,5 +77,30 @@ test("matching players and clean kills can support grouping while another kill r
   assert.equal(
     mergeScreenGroups([one, two], "result")[0].players[0].kills.value,
     undefined,
+  );
+});
+
+test("visual crop comparison tolerates a small shift but distinguishes unrelated masks", () => {
+  const shape = Array.from({ length: 16 }, (_, i) =>
+    i >= 4 && i <= 11 ? 0b000011110000 : 0,
+  );
+  const displaced = Array.from({ length: 16 }, (_, i) =>
+    i >= 6 && i <= 13 ? 0b001111000000 : 0,
+  );
+  const unrelated = Array.from({ length: 16 }, (_, i) =>
+    i < 4 ? 0b111100000000 : 0,
+  );
+  const capture = (rows: number[]): ScreenRead => ({
+    kind: "result",
+    groups: [],
+    signature: Array.from({ length: 20 }, () => rows),
+  });
+  assert.deepEqual(
+    compareEliminationShapes(capture(shape), capture(displaced)),
+    { close: 20, comparable: 20 },
+  );
+  assert.deepEqual(
+    compareEliminationShapes(capture(shape), capture(unrelated)),
+    { close: 0, comparable: 20 },
   );
 });

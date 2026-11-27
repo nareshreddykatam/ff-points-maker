@@ -4,6 +4,7 @@ import { LobbyRosterCard, type LobbySlot } from "./lobby-roster-card";
 import { useState } from "react";
 import {
   compareResults,
+  compareEliminationShapes,
   mergeScreenGroups,
   type ScreenRead,
 } from "@/lib/events/layout-evidence";
@@ -29,8 +30,13 @@ export function LayoutReview({
       ? reads.flatMap((first, i) =>
           reads.slice(i + 1).flatMap((second, j) => {
             const evidence = compareResults(first, second);
-            return evidence.supportingGroups >= 2
-              ? [{ first: i + 1, second: i + j + 2, ...evidence }]
+            const shape = compareEliminationShapes(first, second);
+            const strong =
+              shape &&
+              shape.comparable >= 15 &&
+              shape.close >= Math.max(13, Math.ceil(shape.comparable * 0.8));
+            return strong || (!shape && evidence.supportingGroups >= 2)
+              ? [{ first: i + 1, second: i + j + 2, ...evidence, shape }]
               : [];
           }),
         )
@@ -92,7 +98,9 @@ export function LayoutReview({
           className="text-sm text-slate-300"
         >
           Images {pair.first} and {pair.second} share {pair.supportingGroups}{" "}
-          placement groups.
+          OCR placement groups.{" "}
+          {pair.shape &&
+            `Visual score crops: ${pair.shape.close}/${pair.shape.comparable}.`}
           {pair.conflictingGroups > 0 &&
             " Check conflicting kills before merging."}
           {confirmPair && (
@@ -123,6 +131,13 @@ export function LayoutReview({
                 .find((g) => g.number === slot.number)
                 ?.players.map((p) => p.name.value?.text ?? "") ?? []
             }
+            alternatives={
+              groups
+                .find((g) => g.number === slot.number)
+                ?.players.map((p) =>
+                  p.name.candidates.map((name) => name.text),
+                ) ?? []
+            }
           />
         ))}
       {groups.map(({ number, players }) => (
@@ -139,7 +154,10 @@ export function LayoutReview({
               <li key={i}>
                 {name.value?.text ??
                   (name.candidates.length
-                    ? "Conflicting names"
+                    ? "Conflicting names · " +
+                      name.candidates
+                        .map((candidate) => candidate.text)
+                        .join(" / ")
                     : "Name missing")}
                 {kind === "result" &&
                   " · " +

@@ -15,10 +15,12 @@ export function LobbyRosterCard({
   slot,
   group,
   candidates,
+  alternatives,
 }: {
   slot: LobbySlot;
   group: string;
   candidates: string[];
+  alternatives: string[][];
 }) {
   const router = useRouter();
   const [status, setStatus] = useState("");
@@ -54,7 +56,7 @@ export function LobbyRosterCard({
         <p>Roster linked</p>
       ) : (
         <>
-          {!candidates.some(Boolean) && (
+          {!alternatives.some((values) => values.length) && (
             <p className="text-sm text-amber-200">
               No readable lobby names for this slot.
             </p>
@@ -65,9 +67,29 @@ export function LobbyRosterCard({
                 {i < 4 ? "Player " + (i + 1) : "Substitute " + (i - 3)}
                 <input
                   name={"player-" + i}
+                  aria-label={
+                    i < 4 ? "Player " + (i + 1) : "Substitute " + (i - 3)
+                  }
                   maxLength={80}
                   defaultValue={candidates[i] ?? ""}
+                  list={
+                    (alternatives[i]?.length ?? 0) > 1
+                      ? slot.id + "-names-" + i
+                      : undefined
+                  }
                 />
+                {(alternatives[i]?.length ?? 0) > 1 && (
+                  <>
+                    <datalist id={slot.id + "-names-" + i}>
+                      {alternatives[i].map((value) => (
+                        <option key={value} value={value} />
+                      ))}
+                    </datalist>
+                    <span className="text-xs text-amber-200">
+                      Compare the suggested spellings with the screenshot.
+                    </span>
+                  </>
+                )}
               </label>
             ))}
           </div>

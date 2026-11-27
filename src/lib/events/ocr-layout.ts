@@ -64,6 +64,43 @@ function repeatedLobbyOne(
   return { text: "11", confidence: 0, box };
 }
 
+function eliminationSignature(image: ImageBitmap, boxes: Box[]): number[][] {
+  const canvas = document.createElement("canvas");
+  canvas.width = 12;
+  canvas.height = 16;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return [];
+  return boxes.map(([x, y, w, h]) => {
+    ctx.clearRect(0, 0, 12, 16);
+    ctx.drawImage(
+      image,
+      x * image.width,
+      y * image.height,
+      w * image.width,
+      h * image.height,
+      0,
+      0,
+      12,
+      16,
+    );
+    const rgba = ctx.getImageData(0, 0, 12, 16).data;
+    return Array.from({ length: 16 }, (_, row) => {
+      let line = 0;
+      for (let col = 0; col < 12; col++) {
+        const p = (row * 12 + col) * 4;
+        if (
+          rgba[p] > 142 &&
+          rgba[p + 1] > 102 &&
+          rgba[p] - rgba[p + 2] > 58 &&
+          rgba[p + 1] - rgba[p + 2] > 39
+        )
+          line |= 1 << col;
+      }
+      return line;
+    });
+  });
+}
+
 export async function readFreeFireScreen(
   file: Blob,
   kind: ScreenRead["kind"],
@@ -178,6 +215,108 @@ export async function readFreeFireScreen(
     });
   }
 
+  async function readName(region: Region, variant: "contrast" | "threshold") {
+    const [x, y, w, h] = region.box;
+    const crop = document.createElement("canvas");
+    crop.height = 56;
+    crop.width = Math.round((56 * w * image.width) / (h * image.height));
+    const ctx = crop.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(
+      image,
+      x * image.width,
+      y * image.height,
+      w * image.width,
+      h * image.height,
+      0,
+      0,
+      crop.width,
+      crop.height,
+    );
+    const pixels = ctx.getImageData(0, 0, crop.width, crop.height);
+    const histogram = Array<number>(256).fill(0);
+    const gray = new Uint8Array(pixels.data.length / 4);
+    for (let i = 0; i < gray.length; i++) {
+      const p = i * 4;
+      const value = Math.round(
+        (pixels.data[p] + pixels.data[p + 1] + pixels.data[p + 2]) / 3,
+      );
+      gray[i] = value;
+      histogram[value]++;
+    }
+    let bright = 255;
+    let count = 0;
+    while (bright > 80 && count < gray.length * 0.025)
+      count += histogram[bright--];
+    if (bright < 104) return;
+    const threshold = Math.max(85, Math.round(bright * 0.65));
+    let left = crop.width,
+      top = crop.height,
+      right = -1,
+      bottom = -1;
+    for (let i = 0; i < gray.length; i++) {
+      const col = i % crop.width,
+        row = Math.floor(i / crop.width);
+      if (gray[i] >= threshold) {
+        left = Math.min(left, col);
+        right = Math.max(right, col);
+        top = Math.min(top, row);
+        bottom = Math.max(bottom, row);
+      }
+      const value =
+        variant === "threshold"
+          ? gray[i] >= threshold
+            ? 0
+            : 255
+          : Math.round(
+              255 *
+                Math.min(
+                  1,
+                  Math.max(0, (bright - gray[i]) / (bright - threshold)),
+                ),
+            );
+      pixels.data.fill(value, i * 4, i * 4 + 3);
+    }
+    if (
+      right - left < 8 ||
+      bottom - top < 7 ||
+      bottom - top > crop.height * 0.85
+    )
+      return;
+    ctx.putImageData(pixels, 0, 0);
+    const line = document.createElement("canvas");
+    line.width = right - left + 25;
+    line.height = bottom - top + 25;
+    const out = line.getContext("2d");
+    if (!out) return;
+    out.fillStyle = "white";
+    out.fillRect(0, 0, line.width, line.height);
+    out.drawImage(
+      crop,
+      left,
+      top,
+      right - left + 1,
+      bottom - top + 1,
+      12,
+      12,
+      right - left + 1,
+      bottom - top + 1,
+    );
+    const { data } = await worker.recognize(line);
+    const text = data.text.trim().replace(/\s+/g, " ");
+    if (!/[\p{L}\p{N}]{2}/u.test(text)) return;
+    return {
+      text,
+      confidence: data.confidence,
+      box: [
+        x + (w * left) / crop.width,
+        y + (h * top) / crop.height,
+        (w * (right - left + 1)) / crop.width,
+        (h * (bottom - top + 1)) / crop.height,
+      ] as Box,
+    };
+  }
+
   try {
     progress("Reading slot and placement regions");
     if (kind === "lobby") {
@@ -236,13 +375,33 @@ export async function readFreeFireScreen(
           return undefined;
         return options.sort((a, b) => b.confidence - a.confidence)[0];
       });
-      const names = await read(
-        cards.flatMap(({ x, y }) =>
-          Array.from({ length: 4 }, (_, i) => ({
-            box: [x + 0.06, y + 0.014 + i * 0.071, 0.203, 0.048],
-          })),
-        ),
+      const regions = cards.flatMap(({ x, y }) =>
+        Array.from({ length: 4 }, (_, i) => ({
+          box: [x + 0.06, y + 0.014 + i * 0.071, 0.203, 0.048] as Box,
+        })),
       );
+      const names = await read(regions);
+      await worker.setParameters({
+        tessedit_pageseg_mode: PSM.SINGLE_LINE,
+        tessedit_char_whitelist: "",
+      });
+      const variantsByRow: Evidence[][] = [];
+      for (const [index, region] of regions.entries()) {
+        // The scrolling spectator footer can cover the bottom-left card.
+        const footer = index === 11 ? 0.735 : 1;
+        const [x, y, w, h] = region.box;
+        const clipped = { box: [x, y, w, Math.min(h, footer - y)] as Box };
+        if (clipped.box[3] < 0.021) {
+          variantsByRow.push([]);
+          continue;
+        }
+        const contrast = await readName(clipped, "contrast");
+        const threshold = await readName(clipped, "threshold");
+        variantsByRow.push(
+          [contrast, threshold].filter((name): name is Evidence => !!name),
+        );
+        if (index === 11) names[index] = undefined;
+      }
       return {
         kind,
         groups: labels.flatMap((label, index) => {
@@ -251,9 +410,10 @@ export async function readFreeFireScreen(
           return [
             {
               number,
-              rows: names
-                .slice(index * 4, index * 4 + 4)
-                .map((name) => ({ name })),
+              rows: names.slice(index * 4, index * 4 + 4).map((name, row) => ({
+                name,
+                alternateNames: variantsByRow[index * 4 + row],
+              })),
             },
           ];
         }),
@@ -323,6 +483,10 @@ export async function readFreeFireScreen(
     const alternateKills = await read(killRegions, true, true);
     return {
       kind,
+      signature: eliminationSignature(
+        image,
+        killRegions.slice(0, 20).map((region) => region.box),
+      ),
       groups: placements.map(({ number }, i) => ({
         number,
         rows: cells.slice(i * 4, i * 4 + 4).map((_, j) => {
