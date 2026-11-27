@@ -1,5 +1,6 @@
 import { BooyahLeaderboard } from "@/components/booyah-leaderboard";
 import { loadRecognition } from "@/lib/events/recognition-data";
+import { ConsolidatedReview } from "./consolidated-review";
 import { RecognitionWorkspace } from "./recognition-workspace";
 import { MatchSelector } from "@/components/match-selector";
 import { StandingsTabs } from "@/components/standings-tabs";
@@ -115,23 +116,49 @@ export default async function Scrim({
   const revision = revisions.data[0];
   const version = revision?.version ?? 0;
   const object = revision?.screenshot_path ?? null;
-  const [previous, extras, recognition, assignments] = await Promise.all([
-    client
-      .from("match_results")
-      .select("team_id,team_name,placement,raw_kills")
-      .eq("group_id", groupId)
-      .eq("match_number", match)
-      .eq("version", version),
-    readMatchExtras(client, id, groupId, match, version, object),
-    loadRecognition(client, id, groupId, match),
-    client
-      .from("group_teams")
-      .select("slot,team_id")
-      .eq("group_id", groupId)
-      .order("slot"),
-  ]);
+  const [previous, extras, recognition, assignments, reviewSources] =
+    await Promise.all([
+      client
+        .from("match_results")
+        .select("team_id,team_name,placement,raw_kills")
+        .eq("group_id", groupId)
+        .eq("match_number", match)
+        .eq("version", version),
+      readMatchExtras(client, id, groupId, match, version, object),
+      loadRecognition(client, id, groupId, match),
+      client
+        .from("group_teams")
+        .select("slot,team_id")
+        .eq("group_id", groupId)
+        .order("slot"),
+      client
+        .from("screenshot_recognition")
+        .select("id,match_number,object_path,extraction")
+        .eq("group_id", groupId)
+        .order("created_at")
+        .limit(120),
+    ]);
   if (assignments.error) throw Error("Unable to load scrim slots.");
   if (previous.error) throw Error("Unable to load this revision.");
+  if (reviewSources.error) throw Error("Unable to load scrim review evidence.");
+  const allSources = reviewSources.data.filter(
+    (item) => item.extraction?.status === "ready",
+  );
+  const reviewRows = allSources.filter(
+    (item, index) =>
+      !item.extraction.scoreboardBatch ||
+      allSources.findIndex(
+        (other) =>
+          other.match_number === item.match_number &&
+          other.extraction.scoreboardBatch === item.extraction.scoreboardBatch,
+      ) === index,
+  );
+  const signedReviews = reviewRows.length
+    ? await client.storage.from("match-screenshots").createSignedUrls(
+        allSources.map((item) => item.object_path),
+        600,
+      )
+    : null;
   const old = new Map(previous.data.map((row) => [row.team_id, row]));
   const active = teams.data.filter((team) => team.active);
   const roster = [
@@ -249,6 +276,41 @@ export default async function Scrim({
             </form>
           )}
       </section>
+      <ConsolidatedReview
+        roster={recognition.roster}
+        teams={recognition.eventTeams}
+        sources={reviewRows.map((item) => ({
+          id: item.id,
+          match: item.match_number,
+          url:
+            signedReviews?.data?.[
+              allSources.findIndex((source) => source.id === item.id)
+            ]?.signedUrl ?? "",
+          originals: item.extraction.scoreboardBatch
+            ? allSources.flatMap((source, position) => {
+                const url = signedReviews?.data?.[position]?.signedUrl;
+                return source.extraction.scoreboard &&
+                  source.match_number === item.match_number &&
+                  source.extraction.scoreboardBatch ===
+                    item.extraction.scoreboardBatch
+                  ? [url ?? ""]
+                  : [];
+              })
+            : undefined,
+          extraction: item.extraction,
+          scans: item.extraction.scoreboardBatch
+            ? allSources
+                .filter(
+                  (other) =>
+                    other.match_number === item.match_number &&
+                    other.extraction.scoreboardBatch ===
+                      item.extraction.scoreboardBatch,
+                )
+                .map((other) => other.extraction.scoreboard)
+                .filter(Boolean)
+            : undefined,
+        }))}
+      />
       <MatchSelector
         base={base}
         current={match}
@@ -363,6 +425,9 @@ export default async function Scrim({
         </Link>
         <Link className="action" href={`/workspace/posters/${id}?kind=overall`}>
           Overall poster
+        </Link>
+        <Link className="action" href={`/workspace/posters/${id}?kind=players`}>
+          Top Fraggers poster
         </Link>
       </div>
       <details className="panel">

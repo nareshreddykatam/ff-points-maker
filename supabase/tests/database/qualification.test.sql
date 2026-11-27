@@ -22,22 +22,22 @@ select is(allocate_tournament_groups(current_setting('test.event')::uuid),72,'al
 select set_config('test.first',(select g.id::text from event_groups g join tournament_rounds r on r.id=g.round_id where g.event_id=current_setting('test.event')::uuid and r.ordinal=1 and g.name='Group 1'),true);
 select throws_ok($$select finalise_qualification(current_setting('test.first')::uuid)$$,'P0001','Approve every scheduled match before qualification','incomplete matches cannot advance');
 select set_config('test.rows',(select jsonb_agg(jsonb_build_object('team_id',team_id,'placement',slot,'kills',13-slot))::text from group_teams where group_id=current_setting('test.first')::uuid),true);
-select save_match(current_setting('test.first')::uuid,1,0,true,current_setting('test.rows')::jsonb);
+select submit_verified_team_match('Verified independent test fixture',current_setting('test.first')::uuid,1,0,true,current_setting('test.rows')::jsonb);
 select throws_ok($$select finalise_qualification(current_setting('test.first')::uuid)$$,'P0001','Approve every scheduled match before qualification','unapproved results cannot advance');
 select approve_tournament_match(current_setting('test.first')::uuid,1,1);
 select is((select count(*) from jsonb_array_elements(preview_qualification(current_setting('test.first')::uuid)) o where (o->>'qualified')::boolean),6::bigint,'preview qualifies exactly six');
 select finalise_qualification(current_setting('test.first')::uuid);
 select is(finalise_qualification(current_setting('test.first')::uuid),preview_qualification(current_setting('test.first')::uuid),'retry returns the preserved outcome');
-select throws_ok($$select save_match(current_setting('test.first')::uuid,1,1,true,current_setting('test.rows')::jsonb)$$,'P0001','Record an authorised correction resolution first','finalised results require explicit resolution');
+select throws_ok($$select submit_verified_team_match('Verified independent test fixture',current_setting('test.first')::uuid,1,1,true,current_setting('test.rows')::jsonb)$$,'P0001','Record an authorised correction resolution first','finalised results require explicit resolution');
 select resolve_qualification_correction(current_setting('test.first')::uuid,1,'Keep confirmed slots unchanged');
-select is(save_match(current_setting('test.first')::uuid,1,1,true,current_setting('test.rows')::jsonb),2,'authorised correction creates a revision');
+select is(submit_verified_team_match('Verified independent test fixture',current_setting('test.first')::uuid,1,1,true,current_setting('test.rows')::jsonb),2,'authorised correction creates a revision');
 select approve_tournament_match(current_setting('test.first')::uuid,1,2);
 do $$
 declare grp uuid; payload jsonb;
 begin
  for grp in select g.id from event_groups g join tournament_rounds r on r.id=g.round_id where g.event_id=current_setting('test.event')::uuid and r.ordinal=1 and g.id<>current_setting('test.first')::uuid loop
   select jsonb_agg(jsonb_build_object('team_id',team_id,'placement',slot,'kills',13-slot)) into payload from group_teams where group_id=grp;
-  perform save_match(grp,1,0,true,payload);
+  perform submit_verified_team_match('Verified independent test fixture',grp,1,0,true,payload);
   perform approve_tournament_match(grp,1,1);
   perform finalise_qualification(grp);
  end loop;

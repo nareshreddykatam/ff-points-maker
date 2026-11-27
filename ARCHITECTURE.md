@@ -58,3 +58,9 @@ The optional lobby diagnostic export stays on the client and includes original c
 Organisation events can enable strict approval. The database captures the option at submission and checks coverage and verification before the transaction commits. A separate authorised organiser approves a strict result. Submission retains the existing scoring engine and revision history.
 
 The scrim review shows missing rosters and scheduled match statuses. OCR pair assignment reuses the preview scans and stores originals privately against the organiser-selected match. Retrying assignment can reuse a source with the same digest in that match.
+
+### Cross-match review and shadow evaluation
+
+The scrim review groups ready evidence by match and confirmed screenshot batch. Draft fields are editable inline and persist through the recognition draft RPC. Merged crop coordinates carry their capture index so the UI uses the correct private signed source. Bulk save writes draft history only. Verified submission still uses the match editor and the common database gate.
+
+The benchmark runner provides shadow mode. The recognition registry and verified datasets are separate inputs. The runner compares browser recognition output with official annotations locally and never calls a publication API.

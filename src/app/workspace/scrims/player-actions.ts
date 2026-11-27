@@ -92,6 +92,13 @@ export async function savePlayerResult(
     )
   )
     return { error: "Check team placements and player names and kills." };
+  if (
+    finalize &&
+    (!verificationReason ||
+      verificationReason.trim().length < 8 ||
+      verificationReason.trim().length > 500)
+  )
+    return { error: "Enter a verification reason." };
   const values = {
     target_group: group,
     match_no: match,

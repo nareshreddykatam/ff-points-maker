@@ -1,6 +1,7 @@
 export type Evidence = {
   text: string;
   confidence: number;
+  sourceIndex?: number;
   box: [number, number, number, number];
 };
 export type ScoreRow = {
@@ -42,12 +43,15 @@ export function mergeScreenGroups(
   screens: ScreenRead[],
   kind: ScreenRead["kind"],
 ) {
-  const byNumber = new Map<number, ScoreRow[][]>();
-  for (const screen of screens) {
+  const byNumber = new Map<
+    number,
+    { rows: ScoreRow[]; sourceIndex: number }[]
+  >();
+  for (const [sourceIndex, screen] of screens.entries()) {
     if (screen.kind !== kind) continue;
     for (const group of screen.groups) {
       const reads = byNumber.get(group.number) ?? [];
-      reads.push(group.rows);
+      reads.push({ rows: group.rows, sourceIndex });
       byNumber.set(group.number, reads);
     }
   }
@@ -55,15 +59,19 @@ export function mergeScreenGroups(
     number,
     players: Array.from({ length: 4 }, (_, index) => ({
       name: mergeFields(
-        reads.flatMap((rows) => {
+        reads.flatMap(({ rows, sourceIndex }) => {
           const row = rows[index];
           return [
             ...(row?.name ? [row.name] : []),
             ...(row?.alternateNames ?? []),
-          ];
+          ].map((field) => ({ ...field, sourceIndex }));
         }),
       ),
-      kills: mergeFields(reads.flatMap((rows) => killEvidence(rows[index]))),
+      kills: mergeFields(
+        reads.flatMap(({ rows, sourceIndex }) =>
+          killEvidence(rows[index]).map((field) => ({ ...field, sourceIndex })),
+        ),
+      ),
     })),
   })).sort((a, b) => a.number - b.number);
 }

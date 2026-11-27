@@ -109,12 +109,22 @@ export function proposeScoreboard(
         score !== undefined && /^\d{1,2}$/.test(score) ? Number(score) : null;
       if (kills === null)
         issues.add("Check missing or conflicting elimination counts.");
+      const killEvidence = row.kills.value ?? row.kills.candidates[0];
+      const killBox = killEvidence?.box;
       detected.push({
         player: matches[0],
         raw: value.text,
         kills,
         confidence: value.confidence,
         region: { x0: x, y0: y, x1: x + w, y1: y + h },
+        nameSource: value.sourceIndex,
+        killSource: killEvidence?.sourceIndex,
+        killRegion: killBox && {
+          x0: killBox[0],
+          y0: killBox[1],
+          x1: killBox[0] + killBox[2],
+          y1: killBox[1] + killBox[3],
+        },
         uncertain: sameIdentity || fuzzy || kills === null,
       });
     }

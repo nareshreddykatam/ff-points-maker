@@ -1,5 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { loadShadowDataset } from "./shadow-dataset.mjs";
+import { compareShadowMatch } from "../src/lib/events/shadow-comparison.ts";
+import { proposeScoreboard } from "../src/lib/events/scoreboard-proposals.ts";
 import { chromium } from "playwright-core";
 import {
   mergeScreenGroups,
@@ -28,7 +31,7 @@ try {
           await fs.readFile(path.resolve(folder, config.groundTruth), "utf8"),
         )
       : {};
-    const dataset = { ...config, ...annotations };
+    const dataset = config;
     const captures = async (value) => {
       const paths = Array.isArray(value)
         ? value.map((name) => path.resolve(folder, name))
@@ -53,6 +56,11 @@ try {
         ? fs.readFile(path.resolve(folder, dataset.slotList), "utf8")
         : dataset.slots,
     ]);
+    if (config.shadow && !slotList)
+      throw Error("Shadow datasets require a slot list.");
+    const shadow = config.shadow
+      ? await loadShadowDataset(folder, config.shadow, resultFiles.length)
+      : null;
     const page = await browser.newPage({
       viewport: { width: 390, height: 900 },
     });
@@ -89,8 +97,33 @@ try {
         .click();
       return JSON.parse(await page.evaluate(() => window.benchmarkRead));
     };
+    const start = performance.now();
     const lobby = await read("lobby", lobbyFiles);
     const result = await read("result", resultFiles);
+    const processingMs = Math.round(performance.now() - start);
+    const shadowReports = shadow?.matches.map((match) => {
+      const proposal = proposeScoreboard(
+        match.captures.map((index) => result[index - 1]),
+        shadow.registry,
+      );
+      const observed = proposal.teams.map((team) => ({
+        id: team.teamId,
+        name: team.teamName,
+        placement: team.placement,
+        complete: team.issues.length === 0,
+        players: team.players.map((value) => ({
+          id: value.player.id,
+          kills: value.kills,
+          uncertain: value.uncertain,
+        })),
+      }));
+      return {
+        match: match.number,
+        captures: match.captures,
+        ...compareShadowMatch(observed, match.official, shadow.rules),
+        unmatched: proposal.unmatched,
+      };
+    });
     const mergedLobby = mergeScreenGroups(lobby, "lobby");
     const scoreboards = result.map((screen) =>
       mergeScreenGroups([screen], "result"),
@@ -124,7 +157,7 @@ try {
         uncertain: evidence?.status === "conflicting",
       };
     };
-    const fields = dataset.fields.map((field) => {
+    const fields = (annotations.fields ?? dataset.fields ?? []).map((field) => {
       const { value, uncertain } = observed(field);
       return {
         id: field.id,
@@ -146,13 +179,16 @@ try {
     reports.push({
       id: dataset.id,
       slots: slotList,
+      processingMs,
+      shadow: shadowReports,
       counts: fields.reduce((counts, field) => {
         const kind = (counts[field.kind] ??= {});
         kind[field.status] = (kind[field.status] ?? 0) + 1;
         return counts;
       }, {}),
       fields,
-      manualCorrections: dataset.manualCorrections ?? [],
+      manualCorrections:
+        annotations.manualCorrections ?? dataset.manualCorrections ?? [],
     });
     await page.close();
   }

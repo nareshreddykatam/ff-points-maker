@@ -24,6 +24,9 @@ export type Detection = {
   kills: number | null;
   confidence: number;
   region: Region;
+  killRegion?: Region;
+  nameSource?: number;
+  killSource?: number;
   uncertain: boolean;
 };
 export type Proposal = {

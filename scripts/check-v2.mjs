@@ -182,6 +182,9 @@ try {
     .getByRole("heading", { name: "Review match results", exact: true })
     .waitFor();
   await page
+    .getByLabel("Verification reason")
+    .fill("Checked all placements and eliminations against the fixture.");
+  await page
     .getByRole("button", { name: "Submit match result", exact: true })
     .click();
   await page
@@ -332,6 +335,9 @@ try {
   await page
     .getByRole("button", { name: "Save and enter next team", exact: true })
     .click();
+  await page
+    .getByLabel("Verification reason")
+    .fill("Checked all placements and eliminations against the fixture.");
   await page
     .getByRole("button", { name: "Submit match result", exact: true })
     .click();

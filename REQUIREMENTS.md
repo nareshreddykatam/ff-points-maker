@@ -56,3 +56,7 @@ Tournament approvals require a complete match roster. Staff cannot approve their
 | B9  | Whether public templates are visible or usable without sign-in, whether access and use are separate rights, what revocation does to existing exports, and who can create or edit templates.                      |
 | B10 | Admin powers for suspension, deletion and restoration, whether exceptional access to tenant content is needed, retention rules, and who can see public results if publishing is required.                        |
 | B11 | How many screenshots can be associated with a match, what makes a result complete, and whether multiple scrim matches may use different team lineups.                                                            |
+
+### V4 submission auditing and shadow evaluation
+
+Manual and recognition-assisted submissions require a revision-scoped verification record. Standard manual-only submissions can omit a screenshot. Strict mode retains its evidence and independent approval requirements. Shadow comparisons use a local benchmark dataset and must never change official standings.

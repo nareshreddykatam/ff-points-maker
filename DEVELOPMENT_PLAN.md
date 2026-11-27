@@ -130,3 +130,11 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [x] Add folder-based benchmark inputs and per-field summary counts. Keep OCR preprocessing unchanged.
 - [ ] Extend field-level verification to legacy non-strict manual submissions and complete a cross-match view of individual unresolved player and kill fields.
 - [ ] Collect the remaining six roster confirmations, confirm all pair-to-match assignments, and independently verify the six real results and their poster outputs.
+
+### Universal auditing and implementation closure
+
+- [x] Require evidence attestation on all new submitted revisions and preserve the screenshot-free manual-only path.
+- [x] Edit and bulk-save review drafts across matches, with private crop references and explicit unresolved fields.
+- [x] Import verified shadow datasets from local folders and report discrepancies, coverage, corrections and processing time.
+- [x] Verify synthetic match and overall standings, player leaders, Top Fraggers, tournament qualification, revisions and authenticated PNG delivery.
+- [ ] Independently verify the six real acceptance matches using the existing organiser review queue. Native browser file saving and real competitive outputs still require acceptance verification.

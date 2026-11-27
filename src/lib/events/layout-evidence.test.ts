@@ -104,3 +104,18 @@ test("visual crop comparison tolerates a small shift but distinguishes unrelated
     { close: 0, comparable: 20 },
   );
 });
+
+test("merged fields remember the source capture rather than borrowing the primary crop", () => {
+  const primary = screen(1, "3");
+  const complement = screen(1, "3");
+  const first = primary.groups[0].rows[0];
+  const second = complement.groups[0].rows[0];
+  first.name = { ...field("Alpha"), confidence: 10 };
+  second.name = { ...field("Alpha"), confidence: 90 };
+  first.kills = { ...field("3"), confidence: 90 };
+  second.kills = { ...field("3"), confidence: 10 };
+  const merged = mergeScreenGroups([primary, complement], "result")[0]
+    .players[0];
+  assert.equal(merged.name.value?.sourceIndex, 1);
+  assert.equal(merged.kills.value?.sourceIndex, 0);
+});

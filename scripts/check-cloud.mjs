@@ -59,6 +59,7 @@ for (const relation of [
   "screenshot_recognition",
   "recognition_reviews",
   "recognition_attempt_history",
+  "manual_result_verification",
 ]) {
   test(`cloud Data API denies anonymous reads of ${relation}`, async () => {
     const { data, error, status } = await client

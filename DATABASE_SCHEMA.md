@@ -109,3 +109,7 @@ Migration `20261127043356_recognition_review_draft.sql` adds a permission-checke
 Migration `20261127044651_competitive_revision_approval.sql` snapshots strict approval on each revision. Strict submissions require rows for every active group team and either an audited recognition review or a manual verification receipt. The manual receipt records the original storage path, reviewed input, reason and reviewer. The manual and recognition RPCs delegate scoring to the existing player match save function.
 
 A strict revision cannot be approved by its submitter. Scrim standings, player leaderboards and completion counts exclude pending strict revisions. Tournament approval retains its existing qualification safeguards and also observes the strict self-approval prohibition. Pending strict submissions prevent disabling the mode. Viewing manual receipts uses event RLS.
+
+### Universal result attestation
+
+Migration `20261127114559_universal_result_attestation.sql` adds a deferred verification check for all new submitted revisions. It accepts a revision-scoped manual receipt from the submitting actor or a verified recognition record for every result row. The manual receipt has an optional screenshot path for standard manual-only results. Strict manual results still require match-scoped screenshot evidence and individual eliminations. Score calculation and strict approval use the existing RPCs. Historical revisions and their existing audit records are preserved.

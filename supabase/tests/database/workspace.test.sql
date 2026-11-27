@@ -8,7 +8,7 @@ set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000091';
 select set_config('test.event',create_scrim('Overview fixture','2026-11-26',1,array['Alpha'],array_fill(0,array[12]),1)::text,true);
 select is((workspace_overview()->>'active_scrims')::integer,1,'pending scrim counts as active');
 select set_config('test.group',(select id::text from event_groups where event_id=current_setting('test.event')::uuid),true);
-select save_match(current_setting('test.group')::uuid,1,0,true,(select jsonb_agg(jsonb_build_object('team_id',team_id,'placement',1,'kills',3)) from group_teams where group_id=current_setting('test.group')::uuid));
+select submit_verified_team_match('Verified independent test fixture',current_setting('test.group')::uuid,1,0,true,(select jsonb_agg(jsonb_build_object('team_id',team_id,'placement',1,'kills',3)) from group_teams where group_id=current_setting('test.group')::uuid));
 select is((workspace_overview()->>'active_scrims')::integer,0,'finished scrim is no longer active');
 select is((workspace_overview()->>'completed_matches')::integer,1,'completed matches reflects submitted results');
 set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000092';

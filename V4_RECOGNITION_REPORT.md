@@ -128,3 +128,11 @@ The OCR pipeline was frozen. The prior benchmark remains 12/12 lobby slots, 6/6 
 The hosted synthetic competitive fixture verifies direct unaudited submission denial, submitter self-approval denial, a second authorised organiser's approval, pending score visibility, and identical scoring for manual and OCR-assisted submissions. The browser suites cover the reviewed publication path and authenticated PNG attachment delivery. The 72-team qualification, ranking, revision-related and poster database suites passed. These checks do not independently verify the real Top Fraggers output, all poster variants or the real six-match results.
 
 The real acceptance scrim still requires confirmed rosters for slots 4, 5, 6, 9, 10 and 12, organiser assignment of the six screenshot pairs, and complete verified placements, identities and kills. No real result was published.
+
+## Frozen OCR implementation closure
+
+The last full real benchmark remains 12/12 lobby slots, 6/6 correct pair suggestions with no false suggestions, and 60/72 visible right-panel rank labels. OCR preprocessing was unchanged. No new real recognition accuracy is claimed.
+
+A blank synthetic capture exercised the private shadow runner and returned five missing fields with zero coverage. Independent comparator tests check incorrect player assignment, placement, kills, points and ranking. Browser fixtures verified inline draft correction and reload, Top Fraggers ranking, submitted revision history, match and overall standings, and authenticated match, overall and Top Fraggers PNG attachments. All qualification and ranking database suites passed. Native browser file saving remains unverified.
+
+The isolated real scrim still has six linked rosters. The organiser review queue contains the outstanding roster and match evidence. No real result was submitted or published.

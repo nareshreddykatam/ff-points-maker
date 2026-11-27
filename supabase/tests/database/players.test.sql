@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(8);
+select plan(10);
 insert into auth.users(id) values ('10000000-0000-0000-0000-000000000111'),('10000000-0000-0000-0000-000000000112');
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000111';
@@ -9,12 +9,17 @@ select set_config('test.e',create_scrim('Player fixture','2026-11-26',2,array['T
 select set_config('test.g',(select id::text from event_groups where event_id=current_setting('test.e')::uuid),true);
 select set_config('test.t',(select id::text from event_teams where event_id=current_setting('test.e')::uuid),true);
 select set_config('test.initial',jsonb_build_array(jsonb_build_object('team_id',current_setting('test.t'),'placement',1,'kills',999,'players',jsonb_build_array(jsonb_build_object('slot',1,'name','Frag A','kills',4),jsonb_build_object('slot',6,'name','Frag B','kills',2))))::text,true);
-select is(save_player_match(current_setting('test.g')::uuid,1,0,true,current_setting('test.initial')::jsonb),1,'sixth slot can be used without filling the others');
+select is(submit_verified_player_match(current_setting('test.g')::uuid,1,0,current_setting('test.initial')::jsonb,null,'Reviewed the original team results'),1,'sixth slot can be used without filling the others');
+select is((select count(*) from manual_result_verification where event_id=current_setting('test.e')::uuid and evidence_path is null),1::bigint,'standard manual submission records verification without a screenshot');
+select throws_ok($q$do $b$ begin
+  perform save_player_match(current_setting('test.g')::uuid,2,0,true,current_setting('test.initial')::jsonb);
+  set constraints public.verified_submission_required immediate;
+end; $b$;$q$,'P0001','Submit a verified result through manual or audited screenshot review','standard direct RPC cannot bypass verification');
 select is((select raw_kills from event_standings(current_setting('test.e')::uuid)),6::bigint,'team total comes from players');
 select is((select total_points from event_standings(current_setting('test.e')::uuid)),13::numeric,'kill multiplier and placement points still apply');
 select is((select player_name from player_leaderboard(current_setting('test.e')::uuid) where rank=1),'Frag A','highest raw kills lead');
 select is((select count(*) from player_defaults(current_setting('test.e')::uuid)),2::bigint,'saved names are available for next match');
-select save_player_match(current_setting('test.g')::uuid,2,0,true,jsonb_build_array(jsonb_build_object('team_id',current_setting('test.t'),'placement',1,'players',jsonb_build_array(jsonb_build_object('slot',1,'name','Substitute','kills',5)))));
+select submit_verified_player_match(current_setting('test.g')::uuid,2,0,jsonb_build_array(jsonb_build_object('team_id',current_setting('test.t'),'placement',1,'players',jsonb_build_array(jsonb_build_object('slot',1,'name','Substitute','kills',5)))),null,'Reviewed the original team results');
 select is((select count(*) from player_leaderboard(current_setting('test.e')::uuid)),3::bigint,'substitution creates a distinct player and preserves history');
 set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000112';
 select is((select count(*) from match_lineups where event_id=current_setting('test.e')::uuid),0::bigint,'other users cannot read lineups');

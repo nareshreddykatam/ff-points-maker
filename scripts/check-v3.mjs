@@ -100,7 +100,27 @@ try {
       .isDisabled(),
     true,
   );
-  await panel.getByRole("spinbutton").last().fill("2");
+  const overview = page
+    .getByText("Review fields across matches", { exact: true })
+    .locator("..");
+  await overview.locator("summary").first().click();
+  await overview.getByText("Match 1 · 1 team drafts", { exact: true }).click();
+  const inlineKills = overview.getByRole("spinbutton", {
+    name: "Eliminations",
+  });
+  assert.equal(await inlineKills.last().inputValue(), "");
+  await inlineKills.last().fill("2");
+  await overview
+    .getByRole("button", { name: "Save all edited review drafts" })
+    .click();
+  await overview
+    .getByText("Review drafts saved. Official results are unchanged.", {
+      exact: true,
+    })
+    .waitFor();
+  await page.reload();
+  await panel.waitFor();
+  assert.equal(await panel.getByRole("spinbutton").last().inputValue(), "2");
   await panel
     .getByLabel("I checked this team and its result against the screenshot")
     .check();
@@ -124,6 +144,39 @@ try {
     .getByRole("button", { name: "Player leaderboard", exact: true })
     .click();
   await page.getByRole("heading", { name: "MIRA", exact: true }).waitFor();
+  const leader = page.locator("article").filter({ hasText: "Top fragger · 1" });
+  await leader.getByRole("heading", { name: "MIRA", exact: true }).waitFor();
+  await leader.getByText(/7 kills/).waitFor();
+  await page
+    .getByRole("button", { name: "Match results", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Match 1 standings", exact: true })
+    .waitFor();
+  await page.getByText("9 pts", { exact: true }).waitFor();
+  await page.getByText("Revision history", { exact: true }).click();
+  await page.getByText(/Revision 1 · Submitted/).waitFor();
+  const posters = await Promise.all(
+    ["Match poster", "Top Fraggers poster"].map((name) =>
+      page.getByRole("link", { name, exact: true }).getAttribute("href"),
+    ),
+  );
+  for (const href of posters) {
+    assert.ok(href);
+    await page.goto(new URL(href, origin).href);
+    await page.getByRole("img", { name: /poster preview/i }).waitFor();
+    const download = page.waitForResponse(
+      (response) => response.url().endsWith("/download"),
+      { timeout: 12000 },
+    );
+    await page
+      .getByRole("button", { name: "Download PNG", exact: true })
+      .click();
+    const receipt = await download;
+    assert.equal(receipt.status(), 200);
+    assert.equal(receipt.headers()["content-type"], "image/png");
+    assert.match(receipt.headers()["content-disposition"] ?? "", /attachment/);
+  }
   console.log(
     "PASS mobile roster registration, private bulk upload, real Tesseract extraction (2 names, 2 kill values, placement), duplicate rejection, reviewed publication and player standings on a synthetic screenshot.",
   );

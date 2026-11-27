@@ -137,14 +137,20 @@ export async function saveMatch(
       .upload(object, image, { contentType: image.type });
     if (error) redirect(path + "&notice=image");
   }
-  const { error } = await client.rpc("save_match", {
+  const values = {
     target_group: groupId,
     match_no: match,
     expected_version: version,
     finalize,
     rows,
     screenshot: object,
-  });
+  };
+  const { error } = finalize
+    ? await client.rpc("submit_verified_team_match", {
+        ...values,
+        reason: String(form.get("verification_reason") ?? ""),
+      })
+    : await client.rpc("save_match", values);
   redirect(
     path +
       "&notice=" +

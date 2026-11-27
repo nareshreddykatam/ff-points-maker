@@ -218,7 +218,7 @@ export function MatchEditor({
         final,
         rows,
         path,
-        strictApproval && final ? verificationReason : undefined,
+        final ? verificationReason : undefined,
       );
       if (response.error) {
         setMessage(response.error);
@@ -447,18 +447,14 @@ export function MatchEditor({
                   </li>
                 ))}
             </ul>
-            {strictApproval && (
-              <label>
-                Verification reason{" "}
-                <textarea
-                  value={verificationReason}
-                  maxLength={500}
-                  onChange={(event) =>
-                    setVerificationReason(event.target.value)
-                  }
-                />
-              </label>
-            )}
+            <label>
+              Verification reason{" "}
+              <textarea
+                value={verificationReason}
+                maxLength={500}
+                onChange={(event) => setVerificationReason(event.target.value)}
+              />
+            </label>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -474,8 +470,8 @@ export function MatchEditor({
                   !all ||
                   busy ||
                   uploading ||
-                  (strictApproval &&
-                    (!path || verificationReason.trim().length < 8))
+                  verificationReason.trim().length < 8 ||
+                  (strictApproval && !path)
                 }
                 onClick={() => void save(false, true)}
               >
