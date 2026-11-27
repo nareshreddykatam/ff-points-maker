@@ -1,5 +1,6 @@
 "use client";
 
+import { LobbyRosterCard, type LobbySlot } from "./lobby-roster-card";
 import { useState } from "react";
 import {
   compareResults,
@@ -7,7 +8,19 @@ import {
   type ScreenRead,
 } from "@/lib/events/layout-evidence";
 
-export function LayoutReview({ kind }: { kind: ScreenRead["kind"] }) {
+export function LayoutReview({
+  kind,
+  lobby,
+  match,
+  confirmPair,
+}: {
+  kind: ScreenRead["kind"];
+  match?: number;
+  confirmPair?: (files: File[]) => Promise<void>;
+  lobby?: { group: string; slots: LobbySlot[] };
+}) {
+  const [batchVersion, setBatchVersion] = useState(0);
+  const [sources, setSources] = useState<File[]>([]);
   const [reads, setReads] = useState<ScreenRead[]>([]);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,6 +51,8 @@ export function LayoutReview({ kind }: { kind: ScreenRead["kind"] }) {
         );
       }
       setReads(batch);
+      setSources(files.slice(0, 20));
+      setBatchVersion((value) => value + 1);
       setStatus("Recognition complete. Check missing and conflicting fields.");
     } catch {
       setStatus("Could not read this batch. Try the screenshots again.");
@@ -80,8 +95,36 @@ export function LayoutReview({ kind }: { kind: ScreenRead["kind"] }) {
           placement groups.
           {pair.conflictingGroups > 0 &&
             " Check conflicting kills before merging."}
+          {confirmPair && (
+            <button
+              type="button"
+              className="secondary ml-2"
+              onClick={() =>
+                void confirmPair([
+                  sources[pair.first - 1],
+                  sources[pair.second - 1],
+                ])
+              }
+            >
+              Confirm pair for match {match}
+            </button>
+          )}
         </p>
       ))}
+      {lobby &&
+        (reads.length > 0 || lobby.slots.some((slot) => slot.linked)) &&
+        lobby.slots.map((slot) => (
+          <LobbyRosterCard
+            key={slot.id + "-" + batchVersion}
+            group={lobby.group}
+            slot={slot}
+            candidates={
+              groups
+                .find((g) => g.number === slot.number)
+                ?.players.map((p) => p.name.value?.text ?? "") ?? []
+            }
+          />
+        ))}
       {groups.map(({ number, players }) => (
         <details
           className="mt-2 rounded border border-slate-800 p-2"

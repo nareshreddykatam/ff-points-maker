@@ -91,7 +91,7 @@ export default async function Scrim({
   const revision = revisions.data[0];
   const version = revision?.version ?? 0;
   const object = revision?.screenshot_path ?? null;
-  const [previous, extras, recognition] = await Promise.all([
+  const [previous, extras, recognition, assignments] = await Promise.all([
     client
       .from("match_results")
       .select("team_id,team_name,placement,raw_kills")
@@ -100,7 +100,13 @@ export default async function Scrim({
       .eq("version", version),
     readMatchExtras(client, id, groupId, match, version, object),
     loadRecognition(client, id, groupId, match),
+    client
+      .from("group_teams")
+      .select("slot,team_id")
+      .eq("group_id", groupId)
+      .order("slot"),
   ]);
+  if (assignments.error) throw Error("Unable to load scrim slots.");
   if (previous.error) throw Error("Unable to load this revision.");
   const old = new Map(previous.data.map((row) => [row.team_id, row]));
   const active = teams.data.filter((team) => team.active);
@@ -158,6 +164,21 @@ export default async function Scrim({
           points={rules.data.placement}
           multiplier={rules.data.kill_multiplier}
           {...recognition}
+          lobbySlots={assignments.data.flatMap(({ slot, team_id }) => {
+            const team = recognition.eventTeams.find(
+              (item) => item.id === team_id,
+            );
+            return team
+              ? [
+                  {
+                    number: slot,
+                    id: team.id,
+                    name: team.name,
+                    linked: !!team.registered_team_id,
+                  },
+                ]
+              : [];
+          })}
           previous={roster
             .filter(
               (row) =>

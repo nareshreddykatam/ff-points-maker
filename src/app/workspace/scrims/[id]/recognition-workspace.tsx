@@ -1,5 +1,6 @@
 "use client";
 
+import { proposeScoreboard } from "@/lib/events/scoreboard-proposals";
 import { LayoutReview } from "./layout-review";
 import Link from "next/link";
 import { useMemo, useState, useRef } from "react";
@@ -34,12 +35,34 @@ type Props = {
   eventTeams: { id: string; name: string; registered_team_id: string | null }[];
   previous: MatchEntry[];
   tournament?: boolean;
+  lobbySlots?: import("./lobby-roster-card").LobbySlot[];
 };
 type Review = Proposal & {
   job: string;
   confirmed: boolean;
   verificationNote?: string;
 };
+function reviewExtraction(extraction: Extraction, roster: Candidate[]) {
+  return extraction.scoreboard?.kind === "result"
+    ? proposeScoreboard(extraction.scoreboard, roster)
+    : recognizeRoster(extraction, roster);
+}
+function jobReview(job: OCRJob, jobs: OCRJob[], roster: Candidate[]) {
+  const batch = job.extraction?.scoreboardBatch;
+  if (!batch)
+    return job.extraction
+      ? reviewExtraction(job.extraction, roster)
+      : undefined;
+  const group = jobs.filter(
+    (item) =>
+      item.extraction?.scoreboardBatch === batch && item.extraction?.scoreboard,
+  );
+  if (group[0]?.id !== job.id) return undefined;
+  return proposeScoreboard(
+    group.flatMap((item) => item.extraction?.scoreboard ?? []),
+    roster,
+  );
+}
 const emptyRegion = { x0: 0, x1: 0, y0: 0, y1: 0 };
 
 export function RecognitionWorkspace(p: Props) {
@@ -48,26 +71,24 @@ export function RecognitionWorkspace(p: Props) {
   const extracted = useMemo(
     () =>
       new Map(
-        jobs.flatMap((job) =>
-          job.extraction
-            ? [[job.id, recognizeRoster(job.extraction, p.roster)] as const]
-            : [],
-        ),
+        jobs.flatMap((job) => {
+          const result = jobReview(job, jobs, p.roster);
+          return result ? [[job.id, result] as const] : [];
+        }),
       ),
     [jobs, p.roster],
   );
   const [reviews, setReviews] = useState<Review[]>(() =>
     p.jobs.flatMap((job) =>
-      job.extraction
-        ? recognizeRoster(job.extraction, p.roster).teams.map((team) => ({
-            ...team,
-            job: job.id,
-            confirmed: false,
-          }))
-        : [],
+      (jobReview(job, p.jobs, p.roster)?.teams ?? []).map((team) => ({
+        ...team,
+        job: job.id,
+        confirmed: false,
+      })),
     ),
   );
   const [status, setStatus] = useState("");
+  const [scoreboardMode, setScoreboardMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(p.version);
   const [saved, setSaved] = useState(p.previous);
@@ -96,10 +117,22 @@ export function RecognitionWorkspace(p: Props) {
       ),
     );
   }
-  async function processImage(job: OCRJob, image: Blob) {
+  async function processImage(job: OCRJob, image: Blob, batch?: string) {
     let extraction: Extraction;
     try {
-      extraction = await extractScreenshot(image, setStatus);
+      if (batch || scoreboardMode || job.extraction?.scoreboard) {
+        const { readFreeFireScreen } = await import("@/lib/events/ocr-layout");
+        const scoreboard = await readFreeFireScreen(image, "result", setStatus);
+        extraction = {
+          text: "",
+          words: [],
+          confidence: 0,
+          scoreboard,
+          scoreboardBatch: batch ?? job.extraction?.scoreboardBatch,
+        };
+      } else {
+        extraction = await extractScreenshot(image, setStatus);
+      }
     } catch {
       await recordRecognition(
         job.id,
@@ -114,7 +147,7 @@ export function RecognitionWorkspace(p: Props) {
       setStatus("Recognition failed. Retry this image or use manual entry.");
       return;
     }
-    const result = recognizeRoster(extraction, p.roster);
+    const result = reviewExtraction(extraction, p.roster);
     const history = await recordRecognition(
       job.id,
       extraction,
@@ -144,9 +177,10 @@ export function RecognitionWorkspace(p: Props) {
         : "No registered team was identified. Choose a team to review this screenshot.",
     );
   }
-  async function upload(images: File[]) {
+  async function upload(images: File[], confirmedPair = false) {
     if (!images.length || !start()) return;
     const errors: string[] = [];
+    const batch = confirmedPair ? crypto.randomUUID() : undefined;
     try {
       for (const [index, file] of images.slice(0, 20).entries()) {
         setStatus(
@@ -165,9 +199,10 @@ export function RecognitionWorkspace(p: Props) {
         }
         const job = { id: result.id, url: result.url ?? "" };
         setJobs((list) => [...list, job]);
-        await processImage(job, file);
+        await processImage(job, file, batch);
       }
       if (errors.length) setStatus(errors.join(" "));
+      else if (batch) window.location.reload();
     } catch {
       setStatus("Upload or recognition failed. Retry from the review queue.");
     } finally {
@@ -300,8 +335,17 @@ export function RecognitionWorkspace(p: Props) {
           Manage registered rosters
         </Link>
       </div>
-      <LayoutReview kind="lobby" />
-      <LayoutReview kind="result" />
+      <LayoutReview
+        kind="lobby"
+        lobby={
+          p.lobbySlots ? { group: p.group, slots: p.lobbySlots } : undefined
+        }
+      />
+      <LayoutReview
+        kind="result"
+        match={p.match}
+        confirmPair={(files) => upload(files, true)}
+      />
       {(p.directory.length > 0 ||
         p.eventTeams.some((team) => !team.registered_team_id)) && (
         <details className="rounded-lg border border-slate-800 p-3">
@@ -378,6 +422,15 @@ export function RecognitionWorkspace(p: Props) {
           </button>
         </div>
       )}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={scoreboardMode}
+          disabled={busy}
+          onChange={(event) => setScoreboardMode(event.target.checked)}
+        />
+        Free Fire esports scoreboard layout
+      </label>
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {

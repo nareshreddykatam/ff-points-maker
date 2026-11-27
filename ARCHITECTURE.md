@@ -40,3 +40,7 @@ Scrim setup accepts custom integer placement points and defaults the editor fiel
 ### Competitive recognition integrity
 
 Layout OCR proposes numeric evidence using two yellow masks with the existing Tesseract worker. Disagreements remain visible as conflicts. The current review gate requires an authorised human to check the source and record a note. The recognition RPC validates coverage and source scope before delegating scoring, and the screenshot audit preserves the extraction snapshot.
+
+### Persistent V4 recognition paths
+
+Reviewed lobby names resolve against a locked group slot in PostgreSQL and create a reusable roster and event snapshot in one transaction. Scoreboard OCR is recorded in the existing private screenshot attempt history. The audited editor rebuilds proposals after reload. Confirmed pairs share a batch ID within the selected match. Distinct numeric values remain unresolved when building the merged proposal.

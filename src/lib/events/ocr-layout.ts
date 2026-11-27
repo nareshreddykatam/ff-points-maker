@@ -3,6 +3,67 @@ import type { Evidence, ScreenRead } from "./layout-evidence";
 type Box = Evidence["box"];
 type Region = { box: Box; digit?: boolean; gold?: boolean };
 
+// Narrow, repeated tall strokes are independent evidence for the only
+// double repeated digit in the supported slot range (11).
+function repeatedLobbyOne(
+  image: ImageBitmap,
+  x: number,
+  y: number,
+): Evidence | undefined {
+  const box: Box = [x + 0.005, y + 0.128, 0.025, 0.05];
+  const [left, top, width, height] = box;
+  const crop = document.createElement("canvas");
+  crop.width = Math.round(width * image.width);
+  crop.height = Math.round(height * image.height);
+  const ctx = crop.getContext("2d", { willReadFrequently: true });
+  if (!ctx || crop.width < 10 || crop.height < 10) return;
+  ctx.drawImage(
+    image,
+    left * image.width,
+    top * image.height,
+    width * image.width,
+    height * image.height,
+    0,
+    0,
+    crop.width,
+    crop.height,
+  );
+  const pixels = ctx.getImageData(0, 0, crop.width, crop.height).data;
+  const counts = Array.from({ length: crop.width }, (_, i) => {
+    let count = 0;
+    for (let row = 0; row < crop.height; row++) {
+      const p = (row * crop.width + i) * 4;
+      if ((pixels[p] + pixels[p + 1] + pixels[p + 2]) / 3 > 106) count++;
+    }
+    return count;
+  });
+  const runs: number[][] = [];
+  for (const [i, count] of counts.entries()) {
+    if (count < crop.height * 0.36) continue;
+    const last = runs.at(-1);
+    if (last && last.at(-1) === i - 1) last.push(i);
+    else runs.push([i]);
+  }
+  if (runs.length !== 2) return;
+  const [a, b] = runs;
+  const gap = b[0] - a.at(-1)! - 1;
+  if (
+    gap < crop.width * 0.07 ||
+    gap > crop.width * 0.31 ||
+    a.length > crop.width * 0.2 ||
+    b.length > crop.width * 0.2 ||
+    Math.abs(a.length - b.length) > Math.max(1, crop.width * 0.05)
+  )
+    return;
+  const peaks = runs.map((run) => Math.max(...run.map((i) => counts[i])));
+  if (
+    peaks.some((peak) => peak < crop.height * 0.47) ||
+    Math.abs(peaks[0] - peaks[1]) > crop.height * 0.15
+  )
+    return;
+  return { text: "11", confidence: 0, box };
+}
+
 export async function readFreeFireScreen(
   file: Blob,
   kind: ScreenRead["kind"],
@@ -61,7 +122,8 @@ export async function readFreeFireScreen(
             green > (alternate ? 110 : 91) &&
             red - blue > (alternate ? 69 : 54) &&
             green - blue > (alternate ? 48 : 36)
-          : (red + green + blue) / 3 > (isolated ? 87 : 133);
+          : (red + green + blue) / 3 >
+            (isolated ? (alternate ? 105 : 87) : 133);
         pixels.data.fill(ink ? 0 : 255, offset, offset + 3);
       }
       ctx.putImageData(pixels, 14, top);
@@ -123,13 +185,57 @@ export async function readFreeFireScreen(
         x: i % 2 ? 0.697 : 0.398,
         y: i < 2 ? 0.185 : 0.469,
       }));
-      const labels = await read(
-        cards.map(({ x, y }) => ({
-          box: [x, y + 0.106, 0.034, 0.061],
-          digit: true,
-        })),
-        true,
+      const variants: (Evidence | undefined)[][] = [];
+      for (const [offset, height, alternate] of [
+        [0.106, 0.061, false],
+        [0.076, 0.12, false],
+        [0.085, 0.092, true],
+        [0.126, 0.065, false],
+        [0.133, 0.043, true],
+      ] as const) {
+        variants.push(
+          await read(
+            cards.map(({ x, y }) => ({
+              box: [x, y + offset, 0.036, height],
+              digit: true,
+            })),
+            true,
+            alternate,
+          ),
+        );
+      }
+      const candidates = cards.map((_, index) =>
+        variants.flatMap((items) => items[index] ?? []),
       );
+      const starts = [1, 3, 5, 7, 9]
+        .map((first) => ({
+          first,
+          support: candidates.filter((values, index) =>
+            values.some((value) => Number(value.text) === first + index),
+          ).length,
+        }))
+        .sort((a, b) => b.support - a.support);
+      const first =
+        starts[0].support >= 2 && starts[0].support > starts[1].support
+          ? starts[0].first
+          : null;
+      const labels = candidates.map((values, index) => {
+        const options =
+          first === null
+            ? values
+            : values.filter((value) => Number(value.text) === first + index);
+        if (
+          !options.length &&
+          first !== null &&
+          first + index === 11 &&
+          starts[0].support >= 3
+        ) {
+          return repeatedLobbyOne(image, cards[index].x, cards[index].y);
+        }
+        if (new Set(options.map((value) => value.text)).size !== 1)
+          return undefined;
+        return options.sort((a, b) => b.confidence - a.confidence)[0];
+      });
       const names = await read(
         cards.flatMap(({ x, y }) =>
           Array.from({ length: 4 }, (_, i) => ({

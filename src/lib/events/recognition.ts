@@ -1,6 +1,12 @@
 export type Region = { x0: number; x1: number; y0: number; y1: number };
 export type Word = { text: string; confidence: number; bbox: Region };
-export type Extraction = { text: string; confidence: number; words: Word[] };
+export type Extraction = {
+  text: string;
+  confidence: number;
+  words: Word[];
+  scoreboard?: import("./layout-evidence.ts").ScreenRead;
+  scoreboardBatch?: string;
+};
 export type Candidate = {
   id: string;
   teamId: string;
@@ -35,10 +41,10 @@ export function normalizeIgn(input: string) {
     .replace(/[\u200b-\u200f\ufeff]/g, "")
     .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 }
-function ocrForm(input: string) {
+export function ocrForm(input: string) {
   return normalizeIgn(input).replace(/[0o]/g, "o").replace(/[1il]/g, "l");
 }
-function similarity(left: string, right: string) {
+export function similarity(left: string, right: string) {
   if (!left || !right) return 0;
   const a = [...left],
     b = [...right];

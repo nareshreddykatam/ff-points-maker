@@ -92,7 +92,8 @@ export function compareResults(first: ScreenRead, second: ScreenRead) {
         else differentKills++;
       }
     }
-    if (names >= 2 && kills >= 2 && !differentKills) supportingGroups++;
+    if ((names >= 2 && kills >= 2) || (names >= 3 && kills >= 1))
+      supportingGroups++;
     if (names >= 2 && differentKills) conflictingGroups++;
   }
   return { supportingGroups, conflictingGroups };

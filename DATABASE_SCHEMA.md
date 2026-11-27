@@ -91,3 +91,7 @@ Enable default-deny RLS on exposed tables. Apply explicit grants and policies to
 ### Recognition verification notes
 
 Migration `20261127023817_recognition_manual_verification.sql` adds nullable verification method and note fields to recognition reviews. Existing reviews retain their original audit record. New recognition approvals must reference a ready screenshot from the same match and include a review note. Publishing via the recognition RPC requires one review per submitted result. The transaction still delegates lineup validation and scoring to the existing authoritative write path.
+
+### Confirmed lobby roster registration
+
+Migration `20261127024836_confirmed_lobby_registration.sql` adds an authenticated RPC that checks slot management and registry permissions, locks the target group, verifies the expected event team, creates the reusable roster and links an immutable event snapshot. Existing linked or scored teams are rejected. Existing reusable rosters can be linked through the established roster workflow.

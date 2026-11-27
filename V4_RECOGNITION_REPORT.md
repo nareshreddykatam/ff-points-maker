@@ -57,3 +57,13 @@ The previous result table is the single-pass baseline. Both runs used the same 1
 | Pairs 9/11 and 10/12                      | Both were suggested with conflicting kill evidence. Confirmation remains necessary.                                                                                                                     |
 
 Hosted development rejects direct recognition submission without a review note. Browser verification confirmed that the publish button remains disabled after checking the team until a note is provided. No real match was published as part of this benchmark.
+
+## Core automation continuation
+
+The three lobby screenshots supplied all 12 slot labels after the layout crop changes. Eleven labels came from Tesseract. Slot 11 required two tall, narrow strokes in the label crop plus agreement from three neighbouring labels. The lobby reader returned 48 name candidates. In the annotated four-name sample from slot 1, one matched exactly and two matched after normalization. Three displayed names were corrected before confirmation. This sample does not estimate accuracy across the other 44 positions.
+
+The isolated development scrim has six matches and 12 assigned teams. Slots 1 and 7 were reviewed and saved. Reloading showed their linked rosters. A real scoreboard proposed PNM PHANTOMS at placement 1 with individual kills 8, 3, 4 and 4. The review retained all four values. Hosted verification confirmed draft revision 1, placement 1, four lineup rows and 19 raw kills. The real draft was not published.
+
+The bulk browser run suggested five of the six verified pairs and one false candidate. Three suggestions for genuine pairs displayed kill conflicts. Pair 4/8 lacked two corroborated OCR groups, and the unrelated 5/12 pair exceeded the current threshold with two groups and conflicting scores. Both cases need stronger structural grouping evidence before repeatable acceptance. A real 1/3 pair was explicitly associated with the selected match and both sources reloaded from private storage. Evidence conflicts and unresolved identity rows were retained. An end-to-end verified result from the paired evidence was not established.
+
+The full 12-team roster, six verified match results, complete standings, player leaderboards and posters have not been accepted against independent ground truth. No accuracy above the measured samples is claimed.

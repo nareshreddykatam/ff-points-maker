@@ -62,3 +62,19 @@ test("different preprocessing values never prefill a kill count", () => {
   assert.equal(group.players[0].kills.value, undefined);
   assert.equal(compareResults(result, screen(1, "1")).supportingGroups, 0);
 });
+
+test("matching players and clean kills can support grouping while another kill remains disputed", () => {
+  const one = screen(1, "12"),
+    two = screen(1, "11");
+  const third = { name: field("Charlie"), kills: field("2") };
+  one.groups[0].rows.push(third);
+  two.groups[0].rows.push(third);
+  assert.deepEqual(compareResults(one, two), {
+    supportingGroups: 1,
+    conflictingGroups: 1,
+  });
+  assert.equal(
+    mergeScreenGroups([one, two], "result")[0].players[0].kills.value,
+    undefined,
+  );
+});

@@ -87,3 +87,12 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [ ] Add versioned field-level evidence for layout OCR and enforce critical-field resolution across every publishing entry point, including manual revisions and tournament approval.
 - [ ] Implement persistent lobby-to-lineup and scoreboard-to-draft integration, and optional second-person approval. Preserve existing revisions and team permissions.
 - [ ] Resolve the per-capture failures in the recognition report and complete the remaining acceptance metrics before competitive release.
+
+### Core workflow continuation
+
+- [x] Detect 12 lobby slot labels from the supplied three-capture batch and persist confirmed slot rosters via a transactional, tenant-scoped RPC.
+- [x] Feed stored scoreboard crops into the audited result editor and verify a real four-player draft after refresh.
+- [x] Confirm a suggested pair for the currently selected match and reload both private source screenshots.
+- [ ] Finish full player annotation and resolve roster identity conflicts, particularly when complementary images produce different name crops for the same player.
+- [ ] Verify right-panel rank and partial row extraction for every readable placement. Improve the 4/8 pair miss and 5/12 false suggestion using cross-capture structural evidence.
+- [ ] Extend field-level review and second-person approval to all publishing paths. Complete all six matches, independent results comparison and poster verification in the isolated acceptance scrim.
