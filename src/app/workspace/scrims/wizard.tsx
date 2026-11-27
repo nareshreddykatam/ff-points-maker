@@ -1,6 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
 
+import { parseSlotList, validateSlots } from "@/lib/events/slot-list";
+
 const steps = ["Details", "Format", "Teams", "Scoring", "Review"];
 export function ScrimWizard({
   action,
@@ -14,6 +16,7 @@ export function ScrimWizard({
   const [count, setCount] = useState(2);
   const [teams, setTeams] = useState<string[]>(Array(12).fill(""));
   const [multiplier, setMultiplier] = useState("1");
+  const [pasted, setPasted] = useState("");
   const [message, setMessage] = useState("");
   function next(event: FormEvent<HTMLFormElement>) {
     if (step === 4) return;
@@ -100,6 +103,34 @@ export function ScrimWizard({
         value={teams.slice(0, count).join("\n")}
       />
       <div hidden={step !== 2} className="grid gap-3">
+        <label>
+          Paste slot list
+          <textarea
+            rows={5}
+            value={pasted}
+            onChange={(event) => setPasted(event.target.value)}
+            placeholder={"1. Team Alpha\n2. Team Bravo"}
+          />
+        </label>
+        <button
+          type="button"
+          className="secondary justify-self-start"
+          onClick={() => {
+            const slots = parseSlotList(pasted);
+            const errors = validateSlots(slots, 12);
+            setMessage(errors.join(" "));
+            if (errors.length) return;
+            setCount(slots.length);
+            setTeams(
+              Array.from(
+                { length: 12 },
+                (_, index) => slots[index]?.name ?? "",
+              ),
+            );
+          }}
+        >
+          Fill team slots
+        </button>
         {Array.from({ length: Math.min(12, count) }, (_, i) => (
           <div key={i} className="grid items-end gap-2 sm:grid-cols-2">
             <label>

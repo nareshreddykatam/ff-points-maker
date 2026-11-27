@@ -1,5 +1,6 @@
 "use client";
 
+import { LayoutReview } from "./layout-review";
 import Link from "next/link";
 import { useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -301,6 +302,8 @@ export function RecognitionWorkspace(p: Props) {
           Manage registered rosters
         </Link>
       </div>
+      <LayoutReview kind="lobby" />
+      <LayoutReview kind="result" />
       {(p.directory.length > 0 ||
         p.eventTeams.some((team) => !team.registered_team_id)) && (
         <details className="rounded-lg border border-slate-800 p-3">

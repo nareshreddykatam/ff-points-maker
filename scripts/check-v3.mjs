@@ -65,10 +65,13 @@ try {
     return c.toDataURL("image/png").split(",")[1];
   });
   const buffer = Buffer.from(base64, "base64");
-  await page.locator('input[type="file"][multiple]').setInputFiles([
-    { name: "synthetic-scoreboard.png", mimeType: "image/png", buffer },
-    { name: "identical-copy.png", mimeType: "image/png", buffer },
-  ]);
+  await page
+    .locator('input[type="file"][multiple]')
+    .last()
+    .setInputFiles([
+      { name: "synthetic-scoreboard.png", mimeType: "image/png", buffer },
+      { name: "identical-copy.png", mimeType: "image/png", buffer },
+    ]);
   await page
     .getByText(/This screenshot is already in the review queue/)
     .waitFor({ timeout: 85000 });

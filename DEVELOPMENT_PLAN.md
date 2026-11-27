@@ -65,3 +65,17 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 - [ ] Confirm browser-managed PNG file save in a regular Windows browser. The headless runner cancels ordinary control downloads too. Canvas PNG output was verified directly.
 - [ ] Confirm the first Super Admin account and follow the bootstrap procedure in [SECURITY.md](SECURITY.md).
 - [x] Local demo access uses isolated owner, staff and scoped admin identities with no interactive sign-in. Production runtime lockout verified. Migration `20261126001000` isolates demo administration.
+
+## V4 recognition upgrade
+
+Scrim creation accepts pasted numbered or unnumbered team lists and previews editable slots before submission. Lobby recognition and multi-image match review remain pending. See [the real screenshot baseline](V4_RECOGNITION_REPORT.md).
+
+### V4 continuation checklist
+
+- [x] Editable paste preview for scrim creation and tournament registration.
+- [x] Browser crop OCR preview, overlap comparison, and measured partial benchmark on all 15 real images.
+- [ ] Persist tournament registration numbers independently of group assignments. Extend the existing registration RPC transactionally and retain group reshuffling and manual edits.
+- [ ] Replace fixed lobby crop offsets with detected card boundaries and recognize low-contrast single and double digits. Validate slot labels before writes and add per-field source crops. Reuse tenant-scoped roster registration and link the group snapshot in a transactional RPC.
+- [ ] Detect scroll boundaries and rank labels before reading result fields. Verify graphical badge anchors and manually annotate readable rows in all 15 captures. Keep the images outside Git.
+- [ ] Resolve pair suggestions into explicit, user-confirmed match batches. Persist all evidence and source references in the existing recognition history before routing validated roster matches to the existing audited approval action.
+- [ ] Verify corrections, substitutes, scoring, standings, signed private evidence, mobile and desktop publishing, and PNG downloads. Repeat the benchmark on independent images before claiming generalization.

@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  compareResults,
+  mergeScreenGroups,
+  type Evidence,
+  type ScreenRead,
+} from "./layout-evidence.ts";
+
+const field = (text: string): Evidence => ({
+  text,
+  confidence: 90,
+  box: [0, 0, 1, 1],
+});
+const screen = (number: number, kills: string): ScreenRead => ({
+  kind: "result",
+  groups: [
+    {
+      number,
+      rows: [
+        { name: field("Alpha"), kills: field(kills) },
+        { name: field("Bravo"), kills: field("0") },
+      ],
+    },
+  ],
+});
+
+test("repeated evidence preserves a zero and never adds duplicate kills", () => {
+  const first = screen(1, "12");
+  const second = screen(2, "2");
+  const merged = mergeScreenGroups([first, second, first], "result");
+  assert.deepEqual(
+    merged.map((group) => group.number),
+    [1, 2],
+  );
+  assert.equal(merged[0].players[0].kills.value?.text, "12");
+  assert.equal(merged[0].players[1].kills.value?.text, "0");
+  assert.equal(merged[0].players[2].kills.value, undefined);
+});
+
+test("conflicting kills remain unresolved and are not pairing evidence", () => {
+  const first = screen(1, "12");
+  const other = screen(1, "11");
+  const [{ players }] = mergeScreenGroups([first, other], "result");
+  assert.equal(players[0].kills.value, undefined);
+  assert.equal(players[0].kills.candidates.length, 2);
+  assert.deepEqual(compareResults(first, other), {
+    supportingGroups: 0,
+    conflictingGroups: 1,
+  });
+  assert.deepEqual(compareResults(first, first), {
+    supportingGroups: 1,
+    conflictingGroups: 0,
+  });
+});

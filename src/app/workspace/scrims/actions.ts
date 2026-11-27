@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { integer, uuidPattern } from "@/lib/events/input";
 
+import { validateSlots } from "@/lib/events/slot-list";
+
 const home = "/workspace/scrims";
 const allowedImages = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -14,8 +16,7 @@ export async function createScrim(organisation: string | null, form: FormData) {
   const matches = integer(form.get("matches"));
   const teams = String(form.get("teams") ?? "")
     .split(/\r?\n/)
-    .map((n) => n.trim())
-    .filter(Boolean);
+    .map((n) => n.trim());
   const points = Array.from({ length: 12 }, (_, index) =>
     integer(form.get(`p${index + 1}`)),
   );
@@ -27,10 +28,10 @@ export async function createScrim(organisation: string | null, form: FormData) {
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     !matches ||
     matches < 1 ||
-    teams.length < 1 ||
-    teams.length > 12 ||
-    teams.some((t) => t.length > 80) ||
-    new Set(teams.map((t) => t.toLowerCase())).size !== teams.length ||
+    validateSlots(
+      teams.map((name, index) => ({ name, number: index + 1 })),
+      12,
+    ).length ||
     points.some((n) => n === null) ||
     !multiplierRaw ||
     !Number.isFinite(multiplier) ||

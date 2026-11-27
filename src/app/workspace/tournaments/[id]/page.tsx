@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
 import { tournamentAction, uploadTournamentLogo } from "../actions";
+import { TournamentSlotPaste } from "../slot-paste";
 import { ImportPreview } from "./import-preview";
 
 function Payment({ value = "not_applicable" }: { value?: string }) {
@@ -482,20 +483,10 @@ export default async function Tournament({
         )}
         {manage && (
           <>
-            <form action={action("register")} className="grid gap-3">
-              <label>
-                Register teams, one name per line
-                <textarea
-                  name="teams"
-                  required
-                  rows={3}
-                  className="rounded border border-zinc-700 bg-zinc-950 p-3"
-                />
-              </label>
-              <button className="action justify-self-start">
-                Register teams
-              </button>
-            </form>
+            <TournamentSlotPaste
+              action={action("register")}
+              capacity={event.registered_slots}
+            />
             <details className="border-t border-zinc-800 pt-3">
               <summary className="mb-4 cursor-pointer font-bold">
                 Import XLSX
