@@ -9,6 +9,7 @@ export async function uploadRecognition(
   group: string,
   match: number,
   form: FormData,
+  reuseSource = false,
 ) {
   const { client, userId } = await requireSession();
   const file = form.get("screenshot");
@@ -28,13 +29,20 @@ export async function uploadRecognition(
   ).toString("hex");
   const duplicate = await client
     .from("screenshot_recognition")
-    .select("id")
+    .select("id,extraction")
+    .eq("event_id", event)
     .eq("group_id", group)
     .eq("match_number", match)
     .eq("digest", digest)
     .maybeSingle();
-  if (duplicate.data)
+  if (duplicate.data) {
+    if (reuseSource)
+      return {
+        id: duplicate.data.id,
+        reviewDraft: duplicate.data.extraction?.reviewDraft,
+      };
     return { error: "This screenshot is already in the review queue." };
+  }
   const object = [event, group, match, "ocr-" + crypto.randomUUID()].join("/");
   const storage = client.storage.from("match-screenshots");
   const uploaded = await storage.upload(object, file, {

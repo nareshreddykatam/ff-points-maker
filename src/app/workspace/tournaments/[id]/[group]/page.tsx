@@ -39,7 +39,7 @@ export default async function GroupResults({
   const [event, groupInfo, rules, slots, teams, run] = await Promise.all([
     client
       .from("events")
-      .select("name,owner_id,organisation_id,published_at")
+      .select("name,owner_id,organisation_id,published_at,strict_approval")
       .eq("id", id)
       .eq("kind", "tournament")
       .maybeSingle(),
@@ -220,6 +220,7 @@ export default async function GroupResults({
             </summary>
             <div className="mt-3">
               <MatchEditor
+                strictApproval={event.data.strict_approval}
                 eventId={id}
                 groupId={group}
                 match={match}

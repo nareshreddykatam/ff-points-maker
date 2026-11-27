@@ -21,7 +21,38 @@ const browser = await chromium.launch({
 });
 const reports = [];
 try {
-  for (const dataset of manifest.datasets) {
+  for (const config of manifest.datasets) {
+    const folder = path.resolve(base, config.folder ?? ".");
+    const annotations = config.groundTruth
+      ? JSON.parse(
+          await fs.readFile(path.resolve(folder, config.groundTruth), "utf8"),
+        )
+      : {};
+    const dataset = { ...config, ...annotations };
+    const captures = async (value) => {
+      const paths = Array.isArray(value)
+        ? value.map((name) => path.resolve(folder, name))
+        : (
+            await fs.readdir(path.resolve(folder, value), {
+              withFileTypes: true,
+            })
+          )
+            .filter(
+              (file) => file.isFile() && /\.(png|jpe?g|webp)$/i.test(file.name),
+            )
+            .map((file) => path.resolve(folder, value, file.name))
+            .sort();
+      if (!paths.length || paths.length > 20)
+        throw Error("Each capture collection needs 1–20 images.");
+      return paths;
+    };
+    const [lobbyFiles, resultFiles, slotList] = await Promise.all([
+      captures(dataset.lobby),
+      captures(dataset.result),
+      dataset.slotList
+        ? fs.readFile(path.resolve(folder, dataset.slotList), "utf8")
+        : dataset.slots,
+    ]);
     const page = await browser.newPage({
       viewport: { width: 390, height: 900 },
     });
@@ -58,8 +89,8 @@ try {
         .click();
       return JSON.parse(await page.evaluate(() => window.benchmarkRead));
     };
-    const lobby = await read("lobby", dataset.lobby);
-    const result = await read("result", dataset.result);
+    const lobby = await read("lobby", lobbyFiles);
+    const result = await read("result", resultFiles);
     const mergedLobby = mergeScreenGroups(lobby, "lobby");
     const scoreboards = result.map((screen) =>
       mergeScreenGroups([screen], "result"),
@@ -114,7 +145,12 @@ try {
     });
     reports.push({
       id: dataset.id,
-      slots: dataset.slots,
+      slots: slotList,
+      counts: fields.reduce((counts, field) => {
+        const kind = (counts[field.kind] ??= {});
+        kind[field.status] = (kind[field.status] ?? 0) + 1;
+        return counts;
+      }, {}),
       fields,
       manualCorrections: dataset.manualCorrections ?? [],
     });

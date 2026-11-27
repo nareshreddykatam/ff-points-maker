@@ -10,6 +10,10 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
 import { Standings } from "@/components/standings";
+import {
+  approveScrimRevision,
+  setCompetitiveApproval,
+} from "../competitive-actions";
 import { updateTeam, uploadTeamLogo } from "../actions";
 import { MatchEditor } from "./match-editor";
 import { RemoveTeam } from "./team-remove";
@@ -25,6 +29,12 @@ const alerts: Record<string, string> = {
   submitted: "Result submitted.",
   "team-error":
     "The team could not be saved. Check capacity and duplicate names.",
+  "strict-error":
+    "Could not change approval mode. Check permissions and pending submissions.",
+  "strict-saved": "Approval mode saved.",
+  "approval-error":
+    "Approval requires another authorised organiser and the latest revision.",
+  approved: "Revision approved.",
   "team-saved": "Team updated.",
 };
 
@@ -37,12 +47,12 @@ export default async function Scrim({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const { client } = await requireSession();
+  const { client, userId } = await requireSession();
   if (!uuidPattern.test(id)) notFound();
   const [event, group, rules, teams] = await Promise.all([
     client
       .from("events")
-      .select("name,event_date")
+      .select("name,event_date,strict_approval,organisation_id")
       .eq("id", id)
       .eq("kind", "scrim")
       .maybeSingle(),
@@ -71,10 +81,12 @@ export default async function Scrim({
     Number.isSafeInteger(requested) && requested >= 1 && requested <= matchCount
       ? requested
       : 1;
-  const [revisions, overall, individual] = await Promise.all([
+  const [revisions, overall, individual, allRevisions] = await Promise.all([
     client
       .from("result_revisions")
-      .select("version,submitted,screenshot_path,created_at")
+      .select(
+        "version,submitted,screenshot_path,created_at,strict_approval,approved_at,actor_id",
+      )
       .eq("group_id", groupId)
       .eq("match_number", match)
       .order("version", { ascending: false })
@@ -85,7 +97,19 @@ export default async function Scrim({
       target_group: groupId,
       match_no: match,
     }),
+    client
+      .from("result_revisions")
+      .select("match_number,submitted,strict_approval,approved_at")
+      .eq("group_id", groupId)
+      .order("version", { ascending: false }),
   ]);
+  const latestByMatch = new Map<
+    number,
+    NonNullable<typeof allRevisions.data>[number]
+  >();
+  for (const revision of allRevisions.data ?? [])
+    if (!latestByMatch.has(revision.match_number))
+      latestByMatch.set(revision.match_number, revision);
   if (revisions.error || overall.error || individual.error)
     throw Error("Unable to load match results.");
   const revision = revisions.data[0];
@@ -148,6 +172,83 @@ export default async function Scrim({
           {alerts[query.notice]}
         </p>
       )}
+      <section className="panel space-y-3">
+        <h2 className="text-lg font-bold">Scrim review</h2>
+        <p>
+          {
+            recognition.eventTeams.filter((team) => team.registered_team_id)
+              .length
+          }
+          /{recognition.eventTeams.length} linked rosters · {matchCount}{" "}
+          scheduled matches
+        </p>
+        <ul className="flex flex-wrap gap-2 text-sm">
+          {recognition.eventTeams
+            .filter((team) => !team.registered_team_id)
+            .map((team) => (
+              <li key={team.id} className="rounded bg-slate-800 px-2 py-1">
+                {team.name} needs a roster
+              </li>
+            ))}
+        </ul>
+        <ol className="flex flex-wrap gap-2">
+          {Array.from({ length: matchCount }, (_, i) => {
+            const result = latestByMatch.get(i + 1);
+            const state = !result
+              ? "No result"
+              : !result.submitted
+                ? "Draft"
+                : result.strict_approval && !result.approved_at
+                  ? "Awaiting approval"
+                  : "Published";
+            return (
+              <li key={i}>
+                <Link className="secondary" href={base + "?match=" + (i + 1)}>
+                  Match {i + 1} · {state}
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+        {event.data.organisation_id && (
+          <form
+            action={setCompetitiveApproval.bind(null, id, "scrims")}
+            className="flex flex-wrap gap-2"
+          >
+            <label>
+              <input
+                type="checkbox"
+                name="strict"
+                defaultChecked={event.data.strict_approval}
+              />{" "}
+              Require a second organiser
+            </label>
+            <button className="secondary">Save approval mode</button>
+          </form>
+        )}
+        {revision?.submitted &&
+          revision.strict_approval &&
+          !revision.approved_at && (
+            <form
+              action={approveScrimRevision.bind(
+                null,
+                id,
+                groupId,
+                match,
+                revision.version,
+              )}
+              className="space-y-2"
+            >
+              <p>Match {match} is awaiting independent approval.</p>
+              <button
+                className="action"
+                disabled={revision.actor_id === userId}
+              >
+                Approve verified revision
+              </button>
+            </form>
+          )}
+      </section>
       <MatchSelector
         base={base}
         current={match}
@@ -160,6 +261,8 @@ export default async function Scrim({
           event={id}
           group={groupId}
           match={match}
+          matchCount={matchCount}
+          strictApproval={event.data.strict_approval}
           version={version}
           points={rules.data.placement}
           multiplier={rules.data.kill_multiplier}
@@ -214,6 +317,7 @@ export default async function Scrim({
               object={extras.object}
               lineup={extras.lineup}
               defaults={extras.defaults}
+              strictApproval={event.data.strict_approval}
               key={`${match}-${version}`}
               roster={roster.map((team) => ({
                 ...team,

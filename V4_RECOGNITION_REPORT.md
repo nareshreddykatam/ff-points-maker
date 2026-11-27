@@ -120,3 +120,11 @@ The private manifest includes 13 historical manual fills as individual regressio
 Reviewed aliases can map competing OCR strings to the same unique registered identity. Disputed eliminations remain blank and the identity requires review. Partial review edits are saved to a source's versioned recognition history. A real browser regression showed an incomplete draft retaining a blank kill on reload and requiring review before a verified synthetic match became eligible for publication.
 
 The real acceptance scrim still has six linked rosters. No new real result was published. The remaining slots need confirmed names in a consolidated review, and the incomplete right-panel placements, identities and eliminations need source verification before six complete results can be submitted.
+
+## Approval and review round
+
+The OCR pipeline was frozen. The prior benchmark remains 12/12 lobby slots, 6/6 correct pair suggestions with zero false suggestions, and 60/72 readable right-panel rank labels. A two-image folder smoke test checked the benchmark import and reporting path. This is separate from the full benchmark.
+
+The hosted synthetic competitive fixture verifies direct unaudited submission denial, submitter self-approval denial, a second authorised organiser's approval, pending score visibility, and identical scoring for manual and OCR-assisted submissions. The browser suites cover the reviewed publication path and authenticated PNG attachment delivery. The 72-team qualification, ranking, revision-related and poster database suites passed. These checks do not independently verify the real Top Fraggers output, all poster variants or the real six-match results.
+
+The real acceptance scrim still requires confirmed rosters for slots 4, 5, 6, 9, 10 and 12, organiser assignment of the six screenshot pairs, and complete verified placements, identities and kills. No real result was published.

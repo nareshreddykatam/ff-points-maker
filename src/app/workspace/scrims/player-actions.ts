@@ -58,6 +58,7 @@ export async function savePlayerResult(
   finalize: boolean,
   rows: MatchEntry[],
   object: string | null,
+  verificationReason?: string,
 ) {
   const { client } = await requireSession();
   if (
@@ -91,14 +92,25 @@ export async function savePlayerResult(
     )
   )
     return { error: "Check team placements and player names and kills." };
-  const { data, error } = await client.rpc("save_player_match", {
+  const values = {
     target_group: group,
     match_no: match,
     expected_version: version,
     finalize,
     rows,
     screenshot: object,
-  });
+  };
+  const { data, error } =
+    finalize && verificationReason
+      ? await client.rpc("submit_verified_player_match", {
+          target_group: group,
+          match_no: match,
+          expected_version: version,
+          rows,
+          screenshot: object,
+          reason: verificationReason,
+        })
+      : await client.rpc("save_player_match", values);
   if (error)
     return {
       error:

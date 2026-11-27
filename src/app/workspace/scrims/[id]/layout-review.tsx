@@ -14,11 +14,17 @@ export function LayoutReview({
   kind,
   lobby,
   match,
+  matchCount,
   confirmPair,
 }: {
   kind: ScreenRead["kind"];
   match?: number;
-  confirmPair?: (files: File[]) => Promise<void>;
+  matchCount?: number;
+  confirmPair?: (
+    files: File[],
+    scans: ScreenRead[],
+    target: number,
+  ) => Promise<void>;
   lobby?: { group: string; slots: LobbySlot[] };
 }) {
   const rosterForms = useRef<HTMLDivElement>(null);
@@ -30,6 +36,7 @@ export function LayoutReview({
   const [diagnostics, setDiagnostics] = useState<
     (NameDiagnostic & { capture: number })[]
   >([]);
+  const [targetByPair, setTargetByPair] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const pairs =
     kind === "result"
@@ -166,18 +173,54 @@ export function LayoutReview({
           {pair.conflictingGroups > 0 &&
             " Check conflicting kills before merging."}
           {confirmPair && (
-            <button
-              type="button"
-              className="secondary ml-2"
-              onClick={() =>
-                void confirmPair([
-                  sources[pair.first - 1],
-                  sources[pair.second - 1],
-                ])
-              }
-            >
-              Confirm pair for match {match}
-            </button>
+            <span className="ml-2 inline-flex items-center gap-2">
+              {matchCount && (
+                <label>
+                  Match for images {pair.first} and {pair.second}
+                  <input
+                    type="number"
+                    min={1}
+                    max={matchCount}
+                    step={1}
+                    value={
+                      targetByPair[pair.first + "-" + pair.second] ?? match ?? 1
+                    }
+                    onChange={(event) =>
+                      setTargetByPair((values) => ({
+                        ...values,
+                        [pair.first + "-" + pair.second]: Number(
+                          event.target.value,
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+              )}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  const target =
+                    targetByPair[pair.first + "-" + pair.second] ?? match ?? 1;
+                  if (
+                    !Number.isSafeInteger(target) ||
+                    target < 1 ||
+                    (matchCount && target > matchCount)
+                  ) {
+                    setStatus("Choose a scheduled match number.");
+                    return;
+                  }
+                  void confirmPair(
+                    [sources[pair.first - 1], sources[pair.second - 1]],
+                    [reads[pair.first - 1], reads[pair.second - 1]],
+                    target,
+                  );
+                }}
+              >
+                Confirm pair for match{" "}
+                {targetByPair[pair.first + "-" + pair.second] ?? match}
+              </button>
+            </span>
           )}
         </p>
       ))}

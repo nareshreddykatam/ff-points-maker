@@ -31,6 +31,7 @@ export function MatchEditor({
   object,
   lineup,
   defaults,
+  strictApproval = false,
 }: {
   eventId: string;
   groupId: string;
@@ -43,6 +44,7 @@ export function MatchEditor({
   object: string | null;
   lineup: LineupRow[];
   defaults: LineupRow[];
+  strictApproval?: boolean;
 }) {
   const router = useRouter();
   const [rev, setRev] = useState(version);
@@ -73,6 +75,7 @@ export function MatchEditor({
   const [placement, setPlacement] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [verificationReason, setVerificationReason] = useState("");
   const [review, setReview] = useState(false);
   const [image, setImage] = useState(screenshot);
   const [path, setPath] = useState(object);
@@ -215,6 +218,7 @@ export function MatchEditor({
         final,
         rows,
         path,
+        strictApproval && final ? verificationReason : undefined,
       );
       if (response.error) {
         setMessage(response.error);
@@ -443,6 +447,18 @@ export function MatchEditor({
                   </li>
                 ))}
             </ul>
+            {strictApproval && (
+              <label>
+                Verification reason{" "}
+                <textarea
+                  value={verificationReason}
+                  maxLength={500}
+                  onChange={(event) =>
+                    setVerificationReason(event.target.value)
+                  }
+                />
+              </label>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -454,7 +470,13 @@ export function MatchEditor({
               <button
                 type="button"
                 className="action"
-                disabled={!all || busy || uploading}
+                disabled={
+                  !all ||
+                  busy ||
+                  uploading ||
+                  (strictApproval &&
+                    (!path || verificationReason.trim().length < 8))
+                }
                 onClick={() => void save(false, true)}
               >
                 Submit match result

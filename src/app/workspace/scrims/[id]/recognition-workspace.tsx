@@ -27,6 +27,8 @@ type Props = {
   event: string;
   group: string;
   match: number;
+  matchCount?: number;
+  strictApproval?: boolean;
   version: number;
   points: number[];
   multiplier: number;
@@ -276,10 +278,70 @@ export function RecognitionWorkspace(p: Props) {
         : "No registered team was identified. Choose a team to review this screenshot.",
     );
   }
-  async function upload(images: File[], confirmedPair = false) {
+  async function assignPair(
+    files: File[],
+    scans: import("@/lib/events/layout-evidence").ScreenRead[],
+    target: number,
+  ) {
+    if (!start()) return;
+    setStatus("Saving original screenshots to match " + target + "…");
+    const scoreboardBatch = crypto.randomUUID();
+    let recorded = 0;
+    try {
+      for (const [index, file] of files.entries()) {
+        const form = new FormData();
+        form.set("screenshot", file);
+        const upload = await uploadRecognition(
+          p.event,
+          p.group,
+          target,
+          form,
+          true,
+        );
+        if (!upload.id) {
+          setStatus(upload.error ?? "A pair source could not be saved.");
+          return;
+        }
+        const scoreboard = scans[index];
+        const outcome = await recordRecognition(
+          upload.id,
+          {
+            text: "",
+            words: [],
+            confidence: 0,
+            scoreboard,
+            scoreboardBatch,
+            reviewDraft: upload.reviewDraft,
+          },
+          "ready",
+          proposeScoreboard(scoreboard, p.roster),
+        );
+        if (outcome.error) {
+          setStatus(outcome.error);
+          return;
+        }
+        recorded++;
+      }
+      if (target === p.match) window.location.reload();
+      else
+        setStatus(
+          "Pair saved to match " +
+            target +
+            ". Open that match to review its draft.",
+        );
+    } catch {
+      setStatus(
+        "Only " +
+          recorded +
+          " pair sources were saved. Review the selected match before retrying.",
+      );
+    } finally {
+      finish();
+    }
+  }
+  async function upload(images: File[]) {
     if (!images.length || !start()) return;
     const errors: string[] = [];
-    const batch = confirmedPair ? crypto.randomUUID() : undefined;
     try {
       for (const [index, file] of images.slice(0, 20).entries()) {
         setStatus(
@@ -298,10 +360,9 @@ export function RecognitionWorkspace(p: Props) {
         }
         const job = { id: result.id, url: result.url ?? "" };
         setJobs((list) => [...list, job]);
-        await processImage(job, file, batch);
+        await processImage(job, file);
       }
       if (errors.length) setStatus(errors.join(" "));
-      else if (batch) window.location.reload();
     } catch {
       setStatus("Upload or recognition failed. Retry from the review queue.");
     } finally {
@@ -411,7 +472,9 @@ export function RecognitionWorkspace(p: Props) {
         publish
           ? p.tournament
             ? "Submitted for tournament approval."
-            : "Match published."
+            : p.strictApproval
+              ? "Submitted for independent approval."
+              : "Match published."
           : "Results approved and saved as a draft.",
       );
       if (publish) router.refresh();
@@ -443,7 +506,8 @@ export function RecognitionWorkspace(p: Props) {
       <LayoutReview
         kind="result"
         match={p.match}
-        confirmPair={(files) => upload(files, true)}
+        matchCount={p.matchCount}
+        confirmPair={assignPair}
       />
       {(p.directory.length > 0 ||
         p.eventTeams.some((team) => !team.registered_team_id)) && (

@@ -1,3 +1,4 @@
+import { setCompetitiveApproval } from "../../scrims/competitive-actions";
 import { BooyahLeaderboard } from "@/components/booyah-leaderboard";
 import { PlayerLeaderboard } from "@/components/player-leaderboard";
 import { Standings } from "@/components/standings";
@@ -36,7 +37,7 @@ export default async function Tournament({
   const { data: event } = await client
     .from("events")
     .select(
-      "id,name,owner_id,organisation_id,published_at,registered_slots,event_date,ends_on",
+      "id,name,owner_id,organisation_id,published_at,registered_slots,event_date,ends_on,strict_approval",
     )
     .eq("id", id)
     .eq("kind", "tournament")
@@ -180,9 +181,25 @@ export default async function Tournament({
           Posters
         </a>
       </nav>
+      {event.organisation_id && can("manage_events") && (
+        <form
+          action={setCompetitiveApproval.bind(null, id, "tournaments")}
+          className="panel flex flex-wrap gap-2"
+        >
+          <label>
+            <input
+              name="strict"
+              type="checkbox"
+              defaultChecked={event.strict_approval}
+            />{" "}
+            Require a second organiser
+          </label>
+          <button className="secondary">Save approval mode</button>
+        </form>
+      )}
       {notice && (
         <p role="status" className="panel">
-          {notice === "saved"
+          {["saved", "strict-saved"].includes(notice)
             ? "Changes saved."
             : detail ||
               "The operation failed. Check inputs, permissions and group capacity."}

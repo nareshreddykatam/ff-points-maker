@@ -103,3 +103,9 @@ Migration `20261127042029_require_recognition_review_on_submit.sql` adds a defer
 ### Partial recognition review drafts
 
 Migration `20261127043356_recognition_review_draft.sql` adds a permission-checked RPC for saving incomplete editor work under the existing screenshot extraction. Each save creates another recognition-history attempt with the acting reviewer. The draft does not create a result revision or change standings. Existing submission checks still require a complete audited review.
+
+### Strict competitive revisions
+
+Migration `20261127044651_competitive_revision_approval.sql` snapshots strict approval on each revision. Strict submissions require rows for every active group team and either an audited recognition review or a manual verification receipt. The manual receipt records the original storage path, reviewed input, reason and reviewer. The manual and recognition RPCs delegate scoring to the existing player match save function.
+
+A strict revision cannot be approved by its submitter. Scrim standings, player leaderboards and completion counts exclude pending strict revisions. Tournament approval retains its existing qualification safeguards and also observes the strict self-approval prohibition. Pending strict submissions prevent disabling the mode. Viewing manual receipts uses event RLS.

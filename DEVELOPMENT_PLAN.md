@@ -121,3 +121,12 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [x] Exercise the manifest-driven benchmark on the existing 15 captures. Retain the 12 detected slots and the six correct pair suggestions.
 - [ ] Confirm the remaining rosters in slots 4, 5, 6, 9, 10 and 12. Resolve and enter visible missing rank and player fields. The screenshots establish pairs but do not establish chronological match numbers.
 - [ ] Finish competitive second-person approval and field-level verification beyond recognition-backed submissions. Independently verify and publish six complete matches in the acceptance scrim.
+
+### Strict approval and consolidated scrim review
+
+- [x] Add optional second-person approval for organisation scrims and tournaments. Store the selected mode with the submitted revision.
+- [x] Require verified evidence for strict submissions, reject direct unaudited strict submissions, and hide pending strict scrim results from standings and progress.
+- [x] Put roster gaps and all scheduled match statuses in a single scrim overview. Let the organiser assign each proposed pair directly to a scheduled match.
+- [x] Add folder-based benchmark inputs and per-field summary counts. Keep OCR preprocessing unchanged.
+- [ ] Extend field-level verification to legacy non-strict manual submissions and complete a cross-match view of individual unresolved player and kill fields.
+- [ ] Collect the remaining six roster confirmations, confirm all pair-to-match assignments, and independently verify the six real results and their poster outputs.

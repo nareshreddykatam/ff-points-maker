@@ -52,3 +52,9 @@ Lobby names use bounded single-line crops with two luminance preprocessing varia
 ### Diagnostic crops and reviewed publication
 
 The optional lobby diagnostic export stays on the client and includes original crops, segmentation variants, character confidence and preprocessing rejection reasons. The result reader obtains right-side labels from the independently scrolling column and withholds clipped rows. Matches with recognition evidence go through audited review before a submitted revision can commit.
+
+### Independent approval and scrim review
+
+Organisation events can enable strict approval. The database captures the option at submission and checks coverage and verification before the transaction commits. A separate authorised organiser approves a strict result. Submission retains the existing scoring engine and revision history.
+
+The scrim review shows missing rosters and scheduled match statuses. OCR pair assignment reuses the preview scans and stores originals privately against the organiser-selected match. Retrying assignment can reuse a source with the same digest in that match.
