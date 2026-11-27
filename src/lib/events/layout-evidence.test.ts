@@ -53,3 +53,12 @@ test("conflicting kills remain unresolved and are not pairing evidence", () => {
     conflictingGroups: 0,
   });
 });
+
+test("different preprocessing values never prefill a kill count", () => {
+  const result = screen(1, "1");
+  result.groups[0].rows[0].alternateKills = [field("10")];
+  const [group] = mergeScreenGroups([result], "result");
+  assert.equal(group.players[0].kills.status, "conflicting");
+  assert.equal(group.players[0].kills.value, undefined);
+  assert.equal(compareResults(result, screen(1, "1")).supportingGroups, 0);
+});

@@ -30,3 +30,30 @@ The fourth suggested pair had conflicting kill evidence and is counted as uncert
 The three lobby screenshots took 0.84–0.86 seconds per image. The 12 result screenshots took 2.36–2.91 seconds per image. These elapsed times include browser interaction and worker initialization.
 
 The OCR preview is separate from the existing audited result publisher. It currently neither writes rosters nor publishes scores. Existing private upload, reviewed publication and player standings passed the synthetic mobile regression.
+
+## Competitive verification update
+
+A second Tesseract digit pass uses a stricter yellow mask. Its output is retained separately, and a disagreement leaves the value unresolved. Agreement between masks does not count as independent verification.
+
+| Metric                             | Correct | Incorrect | Uncertain | Missing |
+| ---------------------------------- | ------: | --------: | --------: | ------: |
+| Lobby slot labels (12 cards)       |       7 |         0 |         0 |       5 |
+| First-place kills (48 fields)      |      46 |         0 |         1 |       1 |
+| Pair suggestions (six known pairs) |       1 |         0 |         2 |       3 |
+
+The previous result table is the single-pass baseline. Both runs used the same 15 supplied screenshots. Neither counted manual corrections. Names, placements and full match results lack complete independently reviewed annotations.
+
+| Evidence under review                     | Observed failure and corrective action                                                                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lobby capture 13, slots 6 and 8           | Isolated recognizer emitted no valid label at the current crop. The earlier, taller crop read both labels. Compare multiple vertical card crops and require consistent position evidence before saving. |
+| Lobby capture 15, slots 9, 10 and 11      | No valid slot label survived the crop. Card height and the scrolled starting offset remain suspects. Inspect the original pixels and derive the card boundaries before selecting digit crops.           |
+| Capture 2, first place, lower-left kill   | The primary pass missed the visible 1. The second mask recovered it.                                                                                                                                    |
+| Capture 3, first place, lower-right kill  | Both masks missed the visible 4. Inspect segmentation and character bounds before introducing any fallback.                                                                                             |
+| Capture 9, first place, lower-left kill   | Primary pass read 10 for the visible 1. The second pass disagreed, so the review withheld the value. Inspect the connected components for neighbouring pixels before allowing a numeric proposal.       |
+| Capture 11, first place, lower-right kill | The primary pass missed the visible 4. The second mask recovered it.                                                                                                                                    |
+| Pair 2/5                                  | Neither run met the threshold for matched names and kills across two groups. Inspect the per-group name comparisons and right-column alignment.                                                         |
+| Pair 4/8                                  | Neither run met the shared evidence threshold. Inspect all left-panel field candidates and recover absent kill crops.                                                                                   |
+| Pair 6/7                                  | The stricter policy dropped the former suggestion below threshold. Trace which within-crop conflicts reduced support before changing pairing criteria.                                                  |
+| Pairs 9/11 and 10/12                      | Both were suggested with conflicting kill evidence. Confirmation remains necessary.                                                                                                                     |
+
+Hosted development rejects direct recognition submission without a review note. Browser verification confirmed that the publish button remains disabled after checking the team until a note is provided. No real match was published as part of this benchmark.

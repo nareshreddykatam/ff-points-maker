@@ -21,7 +21,7 @@ export async function readFreeFireScreen(
     throw error;
   });
 
-  async function read(regions: Region[], isolated = false) {
+  async function read(regions: Region[], isolated = false, alternate = false) {
     if (!regions.length) return [];
     const digits = regions[0].digit;
     const lineHeight = 72;
@@ -57,7 +57,10 @@ export async function readFreeFireScreen(
           green = pixels.data[offset + 1],
           blue = pixels.data[offset + 2];
         const ink = region.gold
-          ? red > 132 && green > 91 && red - blue > 54 && green - blue > 36
+          ? red > (alternate ? 150 : 132) &&
+            green > (alternate ? 110 : 91) &&
+            red - blue > (alternate ? 69 : 54) &&
+            green - blue > (alternate ? 48 : 36)
           : (red + green + blue) / 3 > (isolated ? 87 : 133);
         pixels.data.fill(ink ? 0 : 255, offset, offset + 3);
       }
@@ -208,17 +211,24 @@ export async function readFreeFireScreen(
     );
     progress("Reading player names and eliminations");
     const names = await read(cells.map((cell) => cell.name));
-    const kills = await read(
-      cells.map((cell) => cell.kills),
-      true,
-    );
+    const killRegions = cells.map((cell) => cell.kills);
+    const kills = await read(killRegions, true);
+    progress("Cross-checking elimination digit crops");
+    const alternateKills = await read(killRegions, true, true);
     return {
       kind,
       groups: placements.map(({ number }, i) => ({
         number,
-        rows: cells
-          .slice(i * 4, i * 4 + 4)
-          .map((_, j) => ({ name: names[i * 4 + j], kills: kills[i * 4 + j] })),
+        rows: cells.slice(i * 4, i * 4 + 4).map((_, j) => {
+          const index = i * 4 + j;
+          const primary = kills[index];
+          const alternative = alternateKills[index];
+          return {
+            name: names[index],
+            kills: primary,
+            alternateKills: alternative ? [alternative] : [],
+          };
+        }),
       })),
     };
   } finally {

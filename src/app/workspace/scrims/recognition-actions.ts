@@ -87,7 +87,11 @@ export async function approveRecognized(
   version: number,
   publish: boolean,
   rows: MatchEntry[],
-  sources: { team_id: string; recognition_id: string }[],
+  sources: {
+    team_id: string;
+    recognition_id: string;
+    verification_note: string;
+  }[],
 ) {
   const { client } = await requireSession();
   if (
@@ -113,7 +117,10 @@ export async function approveRecognized(
       (source) =>
         !source ||
         !uuidPattern.test(source.team_id) ||
-        !uuidPattern.test(source.recognition_id),
+        !uuidPattern.test(source.recognition_id) ||
+        typeof source.verification_note !== "string" ||
+        source.verification_note.trim().length < 8 ||
+        source.verification_note.trim().length > 500,
     )
   )
     return { error: "Check the teams, placements and screenshot sources." };

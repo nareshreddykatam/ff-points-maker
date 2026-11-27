@@ -79,3 +79,11 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [ ] Detect scroll boundaries and rank labels before reading result fields. Verify graphical badge anchors and manually annotate readable rows in all 15 captures. Keep the images outside Git.
 - [ ] Resolve pair suggestions into explicit, user-confirmed match batches. Persist all evidence and source references in the existing recognition history before routing validated roster matches to the existing audited approval action.
 - [ ] Verify corrections, substitutes, scoring, standings, signed private evidence, mobile and desktop publishing, and PNG downloads. Repeat the benchmark on independent images before claiming generalization.
+
+### Competitive verification continuation
+
+- [x] Require an explicit review note and matching screenshot evidence in the recognition RPC. Verify denial with direct hosted pgTAP and the local browser.
+- [x] Add a second elimination digit pass and benchmark the supplied images again.
+- [ ] Add versioned field-level evidence for layout OCR and enforce critical-field resolution across every publishing entry point, including manual revisions and tournament approval.
+- [ ] Implement persistent lobby-to-lineup and scoreboard-to-draft integration, and optional second-person approval. Preserve existing revisions and team permissions.
+- [ ] Resolve the per-capture failures in the recognition report and complete the remaining acceptance metrics before competitive release.

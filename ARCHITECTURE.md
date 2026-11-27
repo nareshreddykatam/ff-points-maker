@@ -36,3 +36,7 @@ Scrim setup accepts custom integer placement points and defaults the editor fiel
 - Obtain Supabase project access, Google OAuth client configuration, and hosting access during implementation. Resolve invite delivery requirements before choosing mail infrastructure.
 - Select and pin an Excel parser after reviewing supported formats, licensing, maintenance, resource limits and safe handling of untrusted archives. Select test tooling for domain logic, database/RLS and browser workflows during foundation.
 - Establish an image and font asset budget using poster and screenshot prototypes. Defer OCR and invite delivery provider selection to their dependent phases. The approved initial version records manually added direct entries without payment collection.
+
+### Competitive recognition integrity
+
+Layout OCR proposes numeric evidence using two yellow masks with the existing Tesseract worker. Disagreements remain visible as conflicts. The current review gate requires an authorised human to check the source and record a note. The recognition RPC validates coverage and source scope before delegating scoring, and the screenshot audit preserves the extraction snapshot.

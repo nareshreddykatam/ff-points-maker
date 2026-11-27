@@ -3,7 +3,11 @@ export type Evidence = {
   confidence: number;
   box: [number, number, number, number];
 };
-export type ScoreRow = { name?: Evidence; kills?: Evidence };
+export type ScoreRow = {
+  name?: Evidence;
+  kills?: Evidence;
+  alternateKills?: Evidence[];
+};
 export type ScreenGroup = { number: number; rows: ScoreRow[] };
 export type ScreenRead = { kind: "lobby" | "result"; groups: ScreenGroup[] };
 
@@ -20,6 +24,12 @@ export function mergeFields(fields: Evidence[]) {
   return {
     value: candidates.length === 1 ? candidates[0] : undefined,
     candidates,
+    status:
+      candidates.length > 1
+        ? "conflicting"
+        : candidates.length === 1
+          ? "unverified"
+          : "missing",
   };
 }
 
@@ -40,9 +50,13 @@ export function mergeScreenGroups(
     number,
     players: Array.from({ length: 4 }, (_, index) => ({
       name: mergeFields(reads.flatMap((rows) => rows[index]?.name ?? [])),
-      kills: mergeFields(reads.flatMap((rows) => rows[index]?.kills ?? [])),
+      kills: mergeFields(reads.flatMap((rows) => killEvidence(rows[index]))),
     })),
   })).sort((a, b) => a.number - b.number);
+}
+
+function killEvidence(row?: ScoreRow): Evidence[] {
+  return [...(row?.kills ? [row.kills] : []), ...(row?.alternateKills ?? [])];
 }
 
 export function compareResults(first: ScreenRead, second: ScreenRead) {
@@ -69,8 +83,12 @@ export function compareResults(first: ScreenRead, second: ScreenRead) {
         .toLowerCase()
         .replace(/[^\p{L}\p{N}]/gu, "");
       if (name && name === otherName) names++;
-      if (row.kills && paired?.kills) {
-        if (row.kills.text === paired.kills.text) kills++;
+      const left = mergeFields(killEvidence(row));
+      const right = mergeFields(killEvidence(paired));
+      if (left.status === "conflicting" || right.status === "conflicting")
+        differentKills++;
+      else if (left.value && right.value) {
+        if (left.value.text === right.value.text) kills++;
         else differentKills++;
       }
     }

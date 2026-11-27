@@ -35,7 +35,11 @@ type Props = {
   previous: MatchEntry[];
   tournament?: boolean;
 };
-type Review = Proposal & { job: string; confirmed: boolean };
+type Review = Proposal & {
+  job: string;
+  confirmed: boolean;
+  verificationNote?: string;
+};
 const emptyRegion = { x0: 0, x1: 0, y0: 0, y1: 0 };
 
 export function RecognitionWorkspace(p: Props) {
@@ -186,6 +190,7 @@ export function RecognitionWorkspace(p: Props) {
   }
   const complete = (r: Review) =>
     r.confirmed &&
+    (r.verificationNote?.trim().length ?? 0) >= 8 &&
     !!r.placement &&
     r.players.length > 0 &&
     r.players.every(
@@ -194,14 +199,6 @@ export function RecognitionWorkspace(p: Props) {
         Number.isInteger(player.kills) &&
         player.kills >= 0,
     );
-  const validated = reviews.filter(
-    (review) =>
-      review.confidence >= 80 &&
-      !review.issues.length &&
-      counts.get(review.teamId) === 1 &&
-      !extracted.get(review.job)?.unmatched.length &&
-      complete({ ...review, confirmed: true }),
-  );
   async function approve(items: Review[], publish: boolean) {
     if (!items.length || items.some((item) => !complete(item))) {
       setStatus("Confirm each team, placement and player kill count.");
@@ -251,6 +248,7 @@ export function RecognitionWorkspace(p: Props) {
         items.map((item) => ({
           team_id: item.teamId,
           recognition_id: item.job,
+          verification_note: item.verificationNote!.trim(),
         })),
       );
       if (result.error) {
@@ -697,6 +695,23 @@ export function RecognitionWorkspace(p: Props) {
                     />
                     I checked this team and its result against the screenshot
                   </label>
+                  {review.confirmed && (
+                    <label>
+                      Verification note
+                      <textarea
+                        rows={2}
+                        minLength={8}
+                        maxLength={500}
+                        value={review.verificationNote ?? ""}
+                        onChange={(event) =>
+                          amend(review.job, review.teamId, (item) => ({
+                            ...item,
+                            verificationNote: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                  )}
                   <button
                     type="button"
                     className="secondary"
@@ -713,21 +728,6 @@ export function RecognitionWorkspace(p: Props) {
       })}
       {!!reviews.length && (
         <div className="flex flex-wrap gap-2">
-          {!!validated.length && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() =>
-                void approve(
-                  validated.map((review) => ({ ...review, confirmed: true })),
-                  false,
-                )
-              }
-            >
-              Approve validated results
-            </button>
-          )}
           <button
             type="button"
             className="secondary"

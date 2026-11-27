@@ -89,6 +89,15 @@ try {
   await panel
     .getByLabel("I checked this team and its result against the screenshot")
     .check();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Publish match", exact: true })
+      .isDisabled(),
+    true,
+  );
+  await panel
+    .getByLabel("Verification note")
+    .fill("Compared placement and kills with the original.");
   await page
     .getByRole("button", { name: "Publish match", exact: true })
     .click();

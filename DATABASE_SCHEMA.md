@@ -87,3 +87,7 @@ Use foreign keys and same-parent composite keys to prevent cross-event and cross
 | Storage                         | Private screenshot and restricted asset buckets. Check object scope and operation against membership, ownership or template grants. Issue short-lived download URLs after permission checks. Use opaque scoped keys and server-validated upload metadata. |
 
 Enable default-deny RLS on exposed tables. Apply explicit grants and policies to every operation and keep ranking queries subject to caller visibility. Restrict execution of transaction functions to intended callers. Where elevated database functions are required, fix the search path, qualify names and explicitly validate actor and scope. Service credentials bypass RLS and belong only in isolated maintenance or administration paths. Test revoked memberships and template grants, spoofed IDs, cross-tenant joins, direct API and RPC calls, and Storage access independently of the UI.
+
+### Recognition verification notes
+
+Migration `20261127023817_recognition_manual_verification.sql` adds nullable verification method and note fields to recognition reviews. Existing reviews retain their original audit record. New recognition approvals must reference a ready screenshot from the same match and include a review note. Publishing via the recognition RPC requires one review per submitted result. The transaction still delegates lineup validation and scoring to the existing authoritative write path.
