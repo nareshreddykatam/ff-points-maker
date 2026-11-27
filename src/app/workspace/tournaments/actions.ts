@@ -181,6 +181,13 @@ export async function tournamentAction(
     default:
       redirect(path + "?notice=invalid");
   }
+  const teamOperation = [
+    "register",
+    "allocate",
+    "slot",
+    "direct",
+    "team",
+  ].includes(operation);
   const { error } = await client.rpc(request.fn, {
     target: id,
     ...request.args,
@@ -189,6 +196,7 @@ export async function tournamentAction(
     path +
       "?notice=" +
       (error ? "failed" : "saved") +
+      (teamOperation ? "&view=teams" : "") +
       (error?.code === "P0001"
         ? "&detail=" + encodeURIComponent(error.message)
         : ""),

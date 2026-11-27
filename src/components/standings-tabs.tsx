@@ -4,21 +4,22 @@ export function StandingsTabs({
   match,
   overall,
   players,
+  initial = 0,
 }: {
   match: ReactNode;
   overall: ReactNode;
   players: ReactNode;
+  initial?: number;
 }) {
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState(initial);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2" aria-label="Standings views">
-        {["Match results", "Overall standings", "Player leaderboard"].map(
+      <div className="event-sections" aria-label="Standings views">
+        {["Overall standings", "Match standings", "Top Fraggers"].map(
           (label, index) => (
             <button
               key={label}
               type="button"
-              className={current === index ? "action" : "secondary"}
               aria-pressed={current === index}
               onClick={() => setCurrent(index)}
             >
@@ -27,7 +28,7 @@ export function StandingsTabs({
           ),
         )}
       </div>
-      {[match, overall, players][current]}
+      {[overall, match, players][current]}
     </div>
   );
 }

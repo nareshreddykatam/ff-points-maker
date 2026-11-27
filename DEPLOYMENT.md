@@ -20,3 +20,7 @@ Promote a previously verified, access-controlled deployment from the Vercel depl
 The original application opens at /workspace. Enable FF_SHARED_WORKSPACE only after applying the shared-workspace isolation migration and verifying a fresh restricted identity on the linked development project. Keep the existing authentication configuration for private routes. Configure FF_SHARED_SUPABASE_URL, FF_SHARED_SUPABASE_PUBLISHABLE_KEY, FF_SHARED_WORKSPACE_USER_ID, FF_SHARED_WORKSPACE_EMAIL, and FF_SHARED_WORKSPACE_PASSWORD as server-only variables. Provision a non-admin Auth user with app metadata ff_shared_workspace set to true. The shared workspace does not expose registration. Verify workspace, cross-project denial, and private storage before assigning production.
 
 The development workspace shares edits across visitors. Independent approval still needs two authorised people, and cannot be attributed to a single shared account. Keep the official workspace protected.
+
+## V4.1 interface rollout
+
+The release uses the existing Vercel project and shared Supabase workspace configuration. V4.1 requires no environment variable or database migration. The previous application deployment is available at commit `aa90401` for rollback through Vercel.

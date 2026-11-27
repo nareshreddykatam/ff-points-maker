@@ -60,3 +60,7 @@ Tournament approvals require a complete match roster. Staff cannot approve their
 ### V4 submission auditing and shadow evaluation
 
 Manual and recognition-assisted submissions require a revision-scoped verification record. Standard manual-only submissions can omit a screenshot. Strict mode retains its evidence and independent approval requirements. Shadow comparisons use a local benchmark dataset and must never change official standings.
+
+## V4.1 organiser experience
+
+Approved on 27 November 2026. Primary workspace navigation has four destinations: Home, Scrims, Tournaments and More. Use dedicated creation views and keep secondary controls in the relevant event section. Scrim setup supports pasting slots, spreadsheet import, and explicit roster confirmation before event creation. Match results, standings and posters have distinct organiser-facing entry points. Existing scoring, approval, OCR and sharing rules still apply.

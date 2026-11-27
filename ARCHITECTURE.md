@@ -64,3 +64,7 @@ The scrim review shows missing rosters and scheduled match statuses. OCR pair as
 The scrim review groups ready evidence by match and confirmed screenshot batch. Draft fields are editable inline and persist through the recognition draft RPC. Merged crop coordinates carry their capture index so the UI uses the correct private signed source. Bulk save writes draft history only. Verified submission still uses the match editor and the common database gate.
 
 The benchmark runner provides shadow mode. The recognition registry and verified datasets are separate inputs. The runner compares browser recognition output with official annotations locally and never calls a publication API.
+
+## V4.1 organiser interface
+
+The workspace shell uses the same four destinations across desktop and mobile. Event section controls group existing server-backed workflows without changing their routes or permission checks. Scrim setup stores basic form progress in the current browser tab for reload recovery. On creation, explicitly checked roster names are linked through the existing lobby roster RPC after group slots are available. Screenshot recognition still runs in the browser with the existing Tesseract pipeline.

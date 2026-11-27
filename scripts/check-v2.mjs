@@ -24,7 +24,7 @@ const screenshots = async (page, name) => {
 const name = "V2 QA " + Date.now();
 const findings = [];
 try {
-  for (const width of [360, 390, 430, 768, 1440]) {
+  for (const width of [320, 360, 390, 430, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on("pageerror", (error) =>
@@ -52,7 +52,8 @@ try {
         page,
         width === 390 ? "mobile-dashboard" : "desktop-dashboard",
       );
-    await page.getByRole("link", { name: "Templates", exact: true }).click();
+    await page.getByRole("link", { name: "More", exact: true }).click();
+    await page.getByRole("link", { name: /Poster templates/ }).click();
     await page
       .getByRole("heading", { name: "Poster templates", exact: true })
       .waitFor();
@@ -79,20 +80,24 @@ try {
     acceptDownloads: true,
   });
   page.setDefaultTimeout(30000);
-  await page.goto(origin + "/workspace/scrims#create-scrim");
+  await page.goto(origin + "/workspace/scrims?create=1");
   await screenshots(page, "mobile-scrim-creation");
   await page.getByLabel("Scrim name").fill(name);
   await page.getByLabel("Date", { exact: true }).fill("2026-11-26");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Matches", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Team 1", { exact: true }).fill("Team 2");
-  await page.getByLabel("Team 2", { exact: true }).fill("Team 10");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("Scoring preset").selectOption("custom");
   await page.getByLabel("Place 1", { exact: true }).fill("10");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("Paste slot list").fill("1. Team 2\n2. Team 10");
+  await page.getByRole("button", { name: "Fill team slots" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Create scrim", exact: true }).click();
   await page.getByRole("heading", { name, exact: true }).waitFor();
+  await page
+    .getByRole("link", { name: "Enter results for match 1", exact: true })
+    .click();
   const matchUrl = page.url();
   await page.getByText("Manual score entry", { exact: true }).click();
   const blob = await page.evaluate(() => {
@@ -187,21 +192,21 @@ try {
   await page
     .getByRole("button", { name: "Submit match result", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Overall standings", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Standings", exact: true }).click();
   await page
     .getByRole("heading", { name: "Overall standings", exact: true })
     .waitFor();
-  await page.getByText("19 pts", { exact: true }).waitFor();
-  await screenshots(page, "overall-standings");
   await page
-    .getByRole("button", { name: "Player leaderboard", exact: true })
-    .click();
+    .getByText("19 pts", { exact: true })
+    .filter({ visible: true })
+    .waitFor();
+  await screenshots(page, "overall-standings");
+  await page.getByRole("button", { name: "Top Fraggers", exact: true }).click();
   await page.getByRole("heading", { name: "Mira", exact: true }).waitFor();
   await screenshots(page, "player-leaderboard");
+  await page.getByRole("button", { name: "Matches", exact: true }).click();
   await page.getByRole("link", { name: "Next match", exact: true }).click();
-  await page.getByText("Match 2 of 2", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Match 2", exact: true }).waitFor();
   if (!(await teamSearch.isVisible()))
     await page.getByText("Manual score entry", { exact: true }).click();
   await teamSearch.fill("Team 2");
@@ -223,7 +228,10 @@ try {
     "",
   );
   await page.goto(matchUrl);
-  await page.getByRole("link", { name: "Overall poster", exact: true }).click();
+  await page.getByRole("button", { name: "Posters", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Overall standings", exact: true })
+    .click();
   await page
     .getByRole("img", { name: "Overall standings poster preview", exact: true })
     .waitFor();
@@ -253,7 +261,7 @@ try {
     findings.push(
       "Chromium received the authenticated PNG attachment; native disk save remained unavailable.",
     );
-  await page.goto(origin + "/workspace/tournaments#create-tournament");
+  await page.goto(origin + "/workspace/tournaments?create=1");
   await page.getByLabel("Tournament name").fill(name + " Cup");
   await page.getByLabel("Start date").fill("2026-11-26");
   const proceed = page.getByRole("button", { name: "Continue", exact: true });
@@ -288,6 +296,7 @@ try {
     .getByText("→ Grand Final · Group 1 · 1 teams", { exact: true })
     .waitFor();
   await screenshots(page, "tournament-roadmap");
+  await page.getByRole("button", { name: "Teams", exact: true }).click();
   await page.getByText("Import XLSX", { exact: true }).click();
   await page.getByLabel("Excel workbook").setInputFiles({
     name: "teams.xlsx",
@@ -317,6 +326,12 @@ try {
       .sort(),
     ["Alpha", "Zulu"],
   );
+  if (
+    !(await page.getByRole("button", { name: "Publish roadmap" }).isVisible())
+  )
+    await page
+      .getByRole("button", { name: "Rounds and groups", exact: true })
+      .click();
   await page.getByRole("button", { name: "Publish roadmap" }).click();
   await page.getByRole("link", { name: "Open group results" }).first().click();
   await page.getByText("Manual score entry", { exact: true }).click();
@@ -352,13 +367,17 @@ try {
     .waitFor();
   await page.getByText("Qualified", { exact: true }).waitFor();
   await page.goto(origin + "/admin");
-  await page
-    .getByRole("button", { name: "Open admin demo", exact: true })
-    .click();
-  await page
-    .getByRole("heading", { name: "Platform administration", exact: true })
-    .waitFor();
-  await screenshots(page, "platform-admin");
+  if (process.env.SHARED_WORKSPACE === "1") {
+    assert.equal(new URL(page.url()).pathname, "/login");
+  } else {
+    await page
+      .getByRole("button", { name: "Open admin demo", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "Platform administration", exact: true })
+      .waitFor();
+    await screenshots(page, "platform-admin");
+  }
   await page.goto(origin);
   assert.equal(
     await page
@@ -367,7 +386,7 @@ try {
     0,
   );
   console.log(
-    "PASS five breakpoints, template navigation and reload, mobile scrim wizard and six-player scoring, private screenshot reload and zoom, saved player defaults, PNG attachment and separate admin.",
+    "PASS six breakpoints, template navigation and reload, mobile scrim wizard and six-player scoring, private screenshot reload and zoom, saved player defaults, PNG attachment and separate admin.",
   );
   for (const finding of findings) console.log(finding);
 } finally {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { EventCards } from "@/components/event-cards";
 import { TournamentWizard } from "./wizard";
 import { requireSession } from "@/lib/auth/session";
@@ -6,9 +7,9 @@ import { createTournament } from "./actions";
 export default async function Tournaments({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string; org?: string }>;
+  searchParams: Promise<{ notice?: string; org?: string; create?: string }>;
 }) {
-  const { notice, org } = await searchParams;
+  const { notice, org, create } = await searchParams;
   const { client, userId } = await requireSession();
   const [events, organisations, grants] = await Promise.all([
     client
@@ -31,6 +32,26 @@ export default async function Tournaments({
         o.owner_id === userId ||
         grants.data?.some((g) => g.organisation_id === o.id),
     ) ?? [];
+  if (create === "1" || notice) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <Link className="back-link" href="/workspace/tournaments">
+          ← Back to tournaments
+        </Link>
+        {notice && (
+          <p role="alert" className="panel text-amber-200">
+            Check the dates, organisation permissions, registered slots and
+            scoring values.
+          </p>
+        )}
+        <TournamentWizard
+          action={createTournament}
+          organisations={canCreate}
+          selected={org}
+        />
+      </div>
+    );
+  }
   const progress = await client.rpc("group_progress");
   const cards = await Promise.all(
     (events.data ?? []).map(async (event) => {
@@ -76,29 +97,20 @@ export default async function Tournaments({
   );
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
-          Tournaments
-        </h1>
-        <a href="#create-tournament" className="action">
+      <header className="page-header">
+        <h1 className="page-title">Tournaments</h1>
+        <Link
+          className="action"
+          href={`/workspace/tournaments?create=1${org ? `&org=${encodeURIComponent(org)}` : ""}`}
+        >
           Create tournament
-        </a>
-      </div>
-      {notice && (
-        <p role="alert" className="panel text-amber-200">
-          Check the dates, roles, registered slots and scoring values.
-        </p>
-      )}
+        </Link>
+      </header>
       {events.error ? (
         <p role="alert">Tournaments are unavailable.</p>
       ) : (
         <EventCards items={cards} kind="tournaments" />
       )}
-      <TournamentWizard
-        action={createTournament}
-        organisations={canCreate}
-        selected={org}
-      />
     </div>
   );
 }

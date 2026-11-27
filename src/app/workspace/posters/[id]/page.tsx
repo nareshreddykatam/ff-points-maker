@@ -139,9 +139,25 @@ export default async function Poster({
       <Link className="text-lime-300 underline" href={back}>
         {events.data.name}
       </Link>
-      <h1 className="text-4xl font-black tracking-tight">Poster studio</h1>
+      <h1 className="page-title">Create poster</h1>
       <form className="panel flex flex-wrap items-end gap-4">
-        <input type="hidden" name="kind" value={kind} />
+        <label>
+          Poster type
+          <select name="kind" defaultValue={kind}>
+            <option value="overall">Overall standings</option>
+            {(kind === "match" || group) && (
+              <option value="match">Match results</option>
+            )}
+            {(kind === "qualification" ||
+              (group && events.data.kind === "tournament")) && (
+              <option value="qualification">Qualification</option>
+            )}
+            <option value="players">Top Fraggers</option>
+            {(kind === "slots" || events.data.kind === "tournament") && (
+              <option value="slots">Group slots</option>
+            )}
+          </select>
+        </label>
         {group && <input type="hidden" name="group" value={group} />}
         {options.match && (
           <input type="hidden" name="match" value={options.match} />
@@ -156,7 +172,7 @@ export default async function Poster({
             ))}
           </select>
         </label>
-        <button className="action">Load template</button>
+        <button className="secondary">Update preview</button>
       </form>
       {data ? (
         <PosterCanvas

@@ -138,3 +138,15 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [x] Import verified shadow datasets from local folders and report discrepancies, coverage, corrections and processing time.
 - [x] Verify synthetic match and overall standings, player leaders, Top Fraggers, tournament qualification, revisions and authenticated PNG delivery.
 - [ ] Independently verify the six real acceptance matches using the existing organiser review queue. Native browser file saving and real competitive outputs still require acceptance verification.
+
+## V4.1 organiser interface rollout
+
+Capture the existing deployment at desktop and mobile sizes before changing the workspace. Verify redesigned navigation and layout at 320, 360, 390, 430, tablet and desktop widths. Exercise setup, saving and reopening a match, scoring and independent review boundaries, tournament advancement, and the PNG attachment path using isolated fixtures. Keep benchmark evidence and credentials out of the repository.
+
+### V4.1 verification on 27 November 2026
+
+- The 320 px setup test restored a partial draft after reload, pasted twelve teams, created six scheduled matches and verified one confirmed fixture roster after refresh.
+- The mobile results regression checked screenshot persistence, zoom, manual scoring, substitution, standings and PNG attachment delivery. Tournament testing covered Excel import and export, published groups, approved results and qualification. The OCR regression tested audited result publication with a synthetic score image.
+- Three original lobby captures produced 23 name suggestions in the setup wizard. Suggestions remained unconfirmed and no real player names from that check were saved.
+- The measured desktop dashboard had 11 visible main-content links and buttons before the change and 8 after it. Primary navigation changed from eight desktop links and five mobile items to four on both. Scrim setup retained five steps. The flow adds an explicit match selection before editing.
+- The production build, lint, 26 unit tests, 33 hosted API checks and 16 transactional database suites passed. Native PNG file saving and a complete published six-match real scrim were not verified.

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ScrimWizard } from "./wizard";
 import { EventCards } from "@/components/event-cards";
 import { requireSession } from "@/lib/auth/session";
@@ -7,9 +8,9 @@ import { createScrim } from "./actions";
 export default async function Scrims({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string; org?: string }>;
+  searchParams: Promise<{ notice?: string; org?: string; create?: string }>;
 }) {
-  const { notice, org } = await searchParams;
+  const { notice, org, create } = await searchParams;
   const { client, userId } = await requireSession();
   const workspace =
     org && uuidPattern.test(org)
@@ -36,6 +37,27 @@ export default async function Scrims({
           .maybeSingle()
       ).data,
     );
+  const list = organisation
+    ? `/workspace/scrims?org=${organisation}`
+    : "/workspace/scrims";
+  if (canCreate && (create === "1" || notice)) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <Link className="back-link" href={list}>
+          ← Back to scrims
+        </Link>
+        {notice && (
+          <p role="alert" className="panel text-amber-200">
+            The scrim could not be created. Check the details and team names.
+          </p>
+        )}
+        <ScrimWizard
+          draftKey={`ff-scrim-setup-${organisation ?? "personal"}`}
+          action={createScrim.bind(null, organisation)}
+        />
+      </div>
+    );
+  }
   const query = client
     .from("events")
     .select("id,name,event_date,event_groups(match_count),event_teams(count)")
@@ -47,7 +69,17 @@ export default async function Scrims({
   const progress = await client.rpc("group_progress");
   return (
     <div className="space-y-6">
-      <h1 className="text-4xl font-black tracking-tight">Daily Scrims</h1>
+      <header className="page-header">
+        <h1 className="page-title">Daily Scrims</h1>
+        {canCreate && (
+          <Link
+            className="action"
+            href={list + (organisation ? "&" : "?") + "create=1"}
+          >
+            Create scrim
+          </Link>
+        )}
+      </header>
       {workspace && (
         <p className="text-zinc-300">Workspace · {workspace.name}</p>
       )}
@@ -76,18 +108,6 @@ export default async function Scrims({
             };
           })}
         />
-      )}
-      {canCreate && (
-        <section className="panel">
-          <h2 className="mb-4 text-xl font-bold">Create scrim</h2>
-          {notice && (
-            <p role="alert" className="mb-4 text-amber-200">
-              Check the date, team names, match count and scoring values.
-              Duplicate team names are rejected.
-            </p>
-          )}
-          <ScrimWizard action={createScrim.bind(null, organisation)} />
-        </section>
       )}
     </div>
   );

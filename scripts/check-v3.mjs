@@ -18,20 +18,27 @@ try {
   await page.getByLabel("IGN", { exact: true }).last().fill("SOL");
   await page.getByRole("button", { name: "Save roster", exact: true }).click();
   await page.getByText("Saved 1 roster(s).", { exact: true }).waitFor();
-  await page.goto(origin + "/workspace/scrims#create-scrim");
+  await page.goto(origin + "/workspace/scrims?create=1");
   await page.getByLabel("Scrim name").fill(name);
   await page.getByLabel("Date", { exact: true }).fill("2026-11-26");
   const next = page.getByRole("button", { name: "Continue", exact: true });
+  await page.getByLabel("Team count", { exact: true }).fill("1");
   await next.click();
-  await page.getByLabel("Teams", { exact: true }).fill("1");
   await next.click();
+  await page.getByText(/Enter or edit teams/).click();
   await page.getByLabel("Team 1", { exact: true }).fill(name);
   await next.click();
   await next.click();
   await page.getByRole("button", { name: "Create scrim", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Screenshot recognition", exact: true })
+    .getByRole("link", { name: "Enter results for match 1", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Add results from screenshots", exact: true })
     .waitFor();
+  await page
+    .getByText("Pair screenshots or manage linked rosters", { exact: true })
+    .click();
   await page
     .getByText("Link registered teams before recognition", { exact: true })
     .click();
@@ -65,13 +72,10 @@ try {
     return c.toDataURL("image/png").split(",")[1];
   });
   const buffer = Buffer.from(base64, "base64");
-  await page
-    .locator('input[type="file"][multiple]')
-    .last()
-    .setInputFiles([
-      { name: "synthetic-scoreboard.png", mimeType: "image/png", buffer },
-      { name: "identical-copy.png", mimeType: "image/png", buffer },
-    ]);
+  await page.getByLabel("Upload screenshots", { exact: true }).setInputFiles([
+    { name: "synthetic-scoreboard.png", mimeType: "image/png", buffer },
+    { name: "identical-copy.png", mimeType: "image/png", buffer },
+  ]);
   await page
     .getByText(/This screenshot is already in the review queue/)
     .waitFor({ timeout: 85000 });
@@ -100,6 +104,9 @@ try {
       .isDisabled(),
     true,
   );
+  await page
+    .getByText("Review saved screenshot drafts", { exact: true })
+    .click();
   const overview = page
     .getByText("Review fields across matches", { exact: true })
     .locator("..");
@@ -136,28 +143,32 @@ try {
   await page
     .getByRole("button", { name: "Publish match", exact: true })
     .click();
+  await page.getByRole("button", { name: "Standings", exact: true }).click();
   await page
-    .getByRole("button", { name: "Overall standings", exact: true })
-    .click();
-  await page.getByText("9 pts", { exact: true }).waitFor();
-  await page
-    .getByRole("button", { name: "Player leaderboard", exact: true })
-    .click();
+    .getByText("9 pts", { exact: true })
+    .filter({ visible: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Top Fraggers", exact: true }).click();
   await page.getByRole("heading", { name: "MIRA", exact: true }).waitFor();
   const leader = page.locator("article").filter({ hasText: "Top fragger · 1" });
   await leader.getByRole("heading", { name: "MIRA", exact: true }).waitFor();
   await leader.getByText(/7 kills/).waitFor();
   await page
-    .getByRole("button", { name: "Match results", exact: true })
+    .getByRole("button", { name: "Match standings", exact: true })
     .click();
   await page
     .getByRole("heading", { name: "Match 1 standings", exact: true })
     .waitFor();
-  await page.getByText("9 pts", { exact: true }).waitFor();
+  await page
+    .getByText("9 pts", { exact: true })
+    .filter({ visible: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Matches", exact: true }).click();
   await page.getByText("Revision history", { exact: true }).click();
   await page.getByText(/Revision 1 · Submitted/).waitFor();
+  await page.getByRole("button", { name: "Posters", exact: true }).click();
   const posters = await Promise.all(
-    ["Match poster", "Top Fraggers poster"].map((name) =>
+    ["Match 1 results", "Top Fraggers"].map((name) =>
       page.getByRole("link", { name, exact: true }).getAttribute("href"),
     ),
   );

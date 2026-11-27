@@ -10,3 +10,7 @@ V2 places platform administration under `/admin`, outside normal workspace navig
 - Validate identity and permission at each server entry point and enforce tenant boundaries in PostgreSQL and Storage. Keep privileged keys server-only and use synthetic fixtures. Never commit credentials or actual match screenshots.
 - Put schema changes and policy changes in versioned migrations. Verify constraints, rollback or recovery behavior, and cross-tenant denial before release.
 - Run the foundation checks in README.md and extend verification for scoring, ranking, qualification, and authorization as those features are implemented.
+
+## V4.1 workflow checks
+
+Keep Home, Scrims, Tournaments and More as the primary navigation. Preserve server-side workflow checks when moving actions between sections. Test new creation and result flows with synthetic fixtures in the shared development workspace.

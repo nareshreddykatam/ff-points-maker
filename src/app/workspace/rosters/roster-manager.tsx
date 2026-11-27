@@ -202,41 +202,53 @@ export function RosterManager({
             >
               <legend>Player {i + 1}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {(["ign", "uid", "aliases"] as const).map((key) => (
-                  <label key={key}>
-                    {key === "ign"
-                      ? "IGN"
-                      : key === "uid"
-                        ? "Free Fire UID"
-                        : "Aliases (semicolon-separated)"}
-                    <input
-                      required={key === "ign"}
-                      inputMode={key === "uid" ? "numeric" : "text"}
-                      value={
-                        key === "aliases"
-                          ? player.aliases.join(";")
-                          : (player[key] ?? "")
-                      }
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setDraft({
-                          ...draft,
-                          players: draft.players.map((p, j) =>
-                            j === i
-                              ? {
-                                  ...p,
-                                  [key]:
-                                    key === "aliases"
-                                      ? value.split(";")
-                                      : value,
-                                }
-                              : p,
-                          ),
-                        });
-                      }}
-                    />
-                  </label>
-                ))}
+                {(["ign", "uid", "aliases"] as const).map((key) => {
+                  const field = (
+                    <label key={key}>
+                      {key === "ign"
+                        ? "IGN"
+                        : key === "uid"
+                          ? "Free Fire UID"
+                          : "Aliases (semicolon-separated)"}
+                      <input
+                        required={key === "ign"}
+                        inputMode={key === "uid" ? "numeric" : "text"}
+                        value={
+                          key === "aliases"
+                            ? player.aliases.join(";")
+                            : (player[key] ?? "")
+                        }
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setDraft({
+                            ...draft,
+                            players: draft.players.map((p, j) =>
+                              j === i
+                                ? {
+                                    ...p,
+                                    [key]:
+                                      key === "aliases"
+                                        ? value.split(";")
+                                        : value,
+                                  }
+                                : p,
+                            ),
+                          });
+                        }}
+                      />
+                    </label>
+                  );
+                  return key === "ign" ? (
+                    <div key={key}>{field}</div>
+                  ) : (
+                    <details key={key} className="settings-disclosure">
+                      <summary>
+                        {key === "uid" ? "Player ID" : "Aliases"}
+                      </summary>
+                      {field}
+                    </details>
+                  );
+                })}
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"

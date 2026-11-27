@@ -10,7 +10,7 @@ export default async function WorkspaceLayout({
   return (
     <WorkspaceShell demoRole={demoRole === "admin" ? null : demoRole}>
       {sharedWorkspace ? (
-        <p className="mb-4 text-sm text-amber-200">
+        <p className="mb-4 text-xs text-slate-400">
           Shared development workspace. Other visitors can see entries and
           screenshots added here.
         </p>

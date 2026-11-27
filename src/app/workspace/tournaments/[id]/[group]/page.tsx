@@ -165,7 +165,7 @@ export default async function GroupResults({
       >
         {event.data.name}
       </Link>
-      <h1 className="text-4xl font-black tracking-tight">
+      <h1 className="page-title break-words">
         {round.data?.name} · {groupInfo.data.name}
       </h1>
       {notice && Object.hasOwn(notices, notice) && (
@@ -242,7 +242,7 @@ export default async function GroupResults({
         </div>
       )}
       <section className="panel space-y-3">
-        <h2 className="text-xl font-bold">Match review</h2>
+        <h2 className="text-lg font-bold">Result verification</h2>
         <p>
           {submission?.approved_at
             ? "Latest submission approved"

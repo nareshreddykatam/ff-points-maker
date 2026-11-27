@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { integer, uuidPattern } from "@/lib/events/input";
 
+import { confirmLobbyRoster } from "./lobby-actions";
 import { validateSlots } from "@/lib/events/slot-list";
 
 const home = "/workspace/scrims";
@@ -84,6 +85,40 @@ export async function createScrim(organisation: string | null, form: FormData) {
       if (stored.error) logoFailed = true;
     }
   }
+  let rosterFailed = false;
+  const setups = teams.flatMap((_, index) => {
+    const raw = form.get(`setup-roster-${index + 1}`);
+    if (typeof raw !== "string" || raw.length > 1500) return [];
+    try {
+      const names: unknown = JSON.parse(raw);
+      return Array.isArray(names) ? [{ slot: index + 1, names }] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (setups.length) {
+    const group = await client
+      .from("event_groups")
+      .select("id,group_teams(slot,team_id)")
+      .eq("event_id", data)
+      .maybeSingle();
+    for (const setup of setups) {
+      const team = group.data?.group_teams.find(
+        (item) => item.slot === setup.slot,
+      );
+      const result =
+        group.data && team
+          ? await confirmLobbyRoster(
+              group.data.id,
+              setup.slot,
+              team.team_id,
+              setup.names,
+            )
+          : null;
+      if (!result || result.error) rosterFailed = true;
+    }
+  }
+  if (rosterFailed) redirect(`${home}/${data}?view=teams&notice=roster-setup`);
   if (logoFailed) redirect(`${home}/${data}?notice=team-error`);
   redirect(`${home}/${data}`);
 }

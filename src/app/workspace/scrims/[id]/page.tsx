@@ -2,7 +2,8 @@ import { BooyahLeaderboard } from "@/components/booyah-leaderboard";
 import { loadRecognition } from "@/lib/events/recognition-data";
 import { ConsolidatedReview } from "./consolidated-review";
 import { RecognitionWorkspace } from "./recognition-workspace";
-import { MatchSelector } from "@/components/match-selector";
+import { EventSections } from "@/components/event-sections";
+import { LayoutReview } from "./layout-review";
 import { StandingsTabs } from "@/components/standings-tabs";
 import { readMatchExtras } from "@/lib/events/match-data";
 import { PlayerLeaderboard } from "@/components/player-leaderboard";
@@ -37,6 +38,8 @@ const alerts: Record<string, string> = {
     "Approval requires another authorised organiser and the latest revision.",
   approved: "Revision approved.",
   "team-saved": "Team updated.",
+  "roster-setup":
+    "The scrim was created. Some rosters could not be saved. Check team names and complete those rosters below.",
 };
 
 export default async function Scrim({
@@ -44,7 +47,7 @@ export default async function Scrim({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ match?: string; notice?: string }>;
+  searchParams: Promise<{ match?: string; notice?: string; view?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -180,156 +183,251 @@ export default async function Scrim({
       })),
   ];
   const base = `/workspace/scrims/${id}`;
-  return (
-    <div className="space-y-5">
-      <Link
-        href="/workspace/scrims"
-        className="text-sm text-lime-300 underline"
-      >
-        Daily Scrims
-      </Link>
-      <header>
-        <h1 className="text-4xl font-black tracking-tight">
-          {event.data.name}
-        </h1>
-        <p className="mt-2 text-zinc-300">{event.data.event_date}</p>
-      </header>
-      {query.notice && Object.hasOwn(alerts, query.notice) && (
-        <p role="status" className="rounded border border-zinc-700 p-3">
-          {alerts[query.notice]}
-        </p>
-      )}
-      <section className="panel space-y-3">
-        <h2 className="text-lg font-bold">Scrim review</h2>
-        <p>
-          {
-            recognition.eventTeams.filter((team) => team.registered_team_id)
-              .length
-          }
-          /{recognition.eventTeams.length} linked rosters · {matchCount}{" "}
-          scheduled matches
-        </p>
-        <ul className="flex flex-wrap gap-2 text-sm">
-          {recognition.eventTeams
-            .filter((team) => !team.registered_team_id)
-            .map((team) => (
-              <li key={team.id} className="rounded bg-slate-800 px-2 py-1">
-                {team.name} needs a roster
-              </li>
-            ))}
-        </ul>
-        <ol className="flex flex-wrap gap-2">
-          {Array.from({ length: matchCount }, (_, i) => {
-            const result = latestByMatch.get(i + 1);
-            const state = !result
-              ? "No result"
-              : !result.submitted
-                ? "Draft"
-                : result.strict_approval && !result.approved_at
-                  ? "Awaiting approval"
-                  : "Published";
-            return (
-              <li key={i}>
-                <Link className="secondary" href={base + "?match=" + (i + 1)}>
-                  Match {i + 1} · {state}
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-        {event.data.organisation_id && (
-          <form
-            action={setCompetitiveApproval.bind(null, id, "scrims")}
-            className="flex flex-wrap gap-2"
-          >
-            <label>
-              <input
-                type="checkbox"
-                name="strict"
-                defaultChecked={event.data.strict_approval}
-              />{" "}
-              Require a second organiser
-            </label>
-            <button className="secondary">Save approval mode</button>
-          </form>
-        )}
-        {revision?.submitted &&
-          revision.strict_approval &&
-          !revision.approved_at && (
-            <form
-              action={approveScrimRevision.bind(
-                null,
-                id,
-                groupId,
-                match,
-                revision.version,
-              )}
-              className="space-y-2"
-            >
-              <p>Match {match} is awaiting independent approval.</p>
-              <button
-                className="action"
-                disabled={revision.actor_id === userId}
+  const published = extras.completed;
+  const completedMatches = new Set(
+    (allRevisions.data ?? [])
+      .filter(
+        (result) =>
+          result.submitted && (!result.strict_approval || result.approved_at),
+      )
+      .map((result) => result.match_number),
+  );
+  const isMatch = query.match !== undefined;
+  const nextMatch = Array.from({ length: matchCount }, (_, i) => i + 1).find(
+    (number) => !completedMatches.has(number),
+  );
+  const selectedView =
+    query.view === "standings"
+      ? "Standings"
+      : query.view === "teams" || query.notice?.startsWith("team")
+        ? "Teams"
+        : "Matches";
+  const consolidated = (
+    <ConsolidatedReview
+      roster={recognition.roster}
+      teams={recognition.eventTeams}
+      sources={reviewRows.map((item) => ({
+        id: item.id,
+        match: item.match_number,
+        url:
+          signedReviews?.data?.[
+            allSources.findIndex((source) => source.id === item.id)
+          ]?.signedUrl ?? "",
+        originals: item.extraction.scoreboardBatch
+          ? allSources.flatMap((source, position) => {
+              const url = signedReviews?.data?.[position]?.signedUrl;
+              return source.extraction.scoreboard &&
+                source.match_number === item.match_number &&
+                source.extraction.scoreboardBatch ===
+                  item.extraction.scoreboardBatch
+                ? [url ?? ""]
+                : [];
+            })
+          : undefined,
+        extraction: item.extraction,
+        scans: item.extraction.scoreboardBatch
+          ? allSources
+              .filter(
+                (other) =>
+                  other.match_number === item.match_number &&
+                  other.extraction.scoreboardBatch ===
+                    item.extraction.scoreboardBatch,
+              )
+              .map((other) => other.extraction.scoreboard)
+              .filter(Boolean)
+          : undefined,
+      }))}
+    />
+  );
+  const matches = (
+    <>
+      {!isMatch ? (
+        <section className="panel">
+          <h2 className="text-lg font-bold">Scheduled matches</h2>
+          <ul className="mt-2 divide-y divide-zinc-800">
+            {Array.from({ length: matchCount }, (_, i) => {
+              const number = i + 1;
+              const latest = latestByMatch.get(number);
+              const review = reviewRows.some(
+                (item) => item.match_number === number,
+              );
+              const state = latest?.submitted
+                ? latest.strict_approval && !latest.approved_at
+                  ? "Needs review"
+                  : "Completed"
+                : review
+                  ? "Needs review"
+                  : latest
+                    ? "Draft"
+                    : "Not started";
+              return (
+                <li key={number}>
+                  <Link
+                    className="flex min-h-16 flex-wrap items-center gap-2 py-3 hover:text-lime-300"
+                    href={`${base}?match=${number}`}
+                  >
+                    <strong className="mr-auto">Match {number}</strong>
+                    <span className="badge">{state}</span>
+                    <span className="text-sm">
+                      {state === "Completed"
+                        ? "View results"
+                        : state === "Not started"
+                          ? "Enter results"
+                          : "Continue review"}{" "}
+                      →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : (
+        <>
+          <Link href={base} className="back-link">
+            ← All matches
+          </Link>
+          <header className="page-header">
+            <h2 className="text-xl font-bold">Match {match}</h2>
+            {match < matchCount && (
+              <Link className="secondary" href={`${base}?match=${match + 1}`}>
+                Next match
+              </Link>
+            )}
+          </header>
+          {revision?.submitted &&
+            revision.strict_approval &&
+            !revision.approved_at && (
+              <form
+                className="panel space-y-2"
+                action={approveScrimRevision.bind(
+                  null,
+                  id,
+                  groupId,
+                  match,
+                  revision.version,
+                )}
               >
-                Approve verified revision
-              </button>
-            </form>
-          )}
-      </section>
-      <ConsolidatedReview
-        roster={recognition.roster}
-        teams={recognition.eventTeams}
-        sources={reviewRows.map((item) => ({
-          id: item.id,
-          match: item.match_number,
-          url:
-            signedReviews?.data?.[
-              allSources.findIndex((source) => source.id === item.id)
-            ]?.signedUrl ?? "",
-          originals: item.extraction.scoreboardBatch
-            ? allSources.flatMap((source, position) => {
-                const url = signedReviews?.data?.[position]?.signedUrl;
-                return source.extraction.scoreboard &&
-                  source.match_number === item.match_number &&
-                  source.extraction.scoreboardBatch ===
-                    item.extraction.scoreboardBatch
-                  ? [url ?? ""]
-                  : [];
-              })
-            : undefined,
-          extraction: item.extraction,
-          scans: item.extraction.scoreboardBatch
-            ? allSources
+                <p>This match is awaiting independent approval.</p>
+                <button
+                  className="action"
+                  disabled={revision.actor_id === userId}
+                >
+                  Approve verified revision
+                </button>
+              </form>
+            )}
+          <details className="settings-disclosure">
+            <summary>Review saved screenshot drafts</summary>
+            <div className="mt-3">{consolidated}</div>
+          </details>
+          <div className="space-y-4">
+            {completedMatches.has(match) && (
+              <Standings
+                title={`Match ${match} standings`}
+                rows={individual.data ?? []}
+              />
+            )}
+            <RecognitionWorkspace
+              key={`${id}-${match}-${version}`}
+              event={id}
+              group={groupId}
+              match={match}
+              matchCount={matchCount}
+              lobbyManagedSeparately
+              strictApproval={event.data.strict_approval}
+              version={version}
+              points={rules.data.placement}
+              multiplier={rules.data.kill_multiplier}
+              {...recognition}
+              previous={roster
                 .filter(
-                  (other) =>
-                    other.match_number === item.match_number &&
-                    other.extraction.scoreboardBatch ===
-                      item.extraction.scoreboardBatch,
+                  (row) =>
+                    row.selected &&
+                    row.placement !== null &&
+                    row.kills !== null,
                 )
-                .map((other) => other.extraction.scoreboard)
-                .filter(Boolean)
-            : undefined,
-        }))}
-      />
-      <MatchSelector
-        base={base}
-        current={match}
-        completed={extras.completed}
-        count={matchCount}
-      />
-      <div className="space-y-4">
-        <RecognitionWorkspace
-          key={`${id}-${match}-${version}`}
-          event={id}
-          group={groupId}
-          match={match}
-          matchCount={matchCount}
-          strictApproval={event.data.strict_approval}
-          version={version}
-          points={rules.data.placement}
-          multiplier={rules.data.kill_multiplier}
-          {...recognition}
-          lobbySlots={assignments.data.flatMap(({ slot, team_id }) => {
+                .map((row) => ({
+                  team_id: row.id,
+                  placement: row.placement!,
+                  kills: row.kills,
+                  players: extras.lineup.some(
+                    (player) => player.team_id === row.id,
+                  )
+                    ? extras.lineup
+                        .filter((player) => player.team_id === row.id)
+                        .map((player) => ({
+                          id: player.player_id,
+                          name: player.player_name,
+                          kills: player.kills ?? 0,
+                          slot: player.slot,
+                        }))
+                    : null,
+                }))}
+            />
+            <details className="panel">
+              <summary className="cursor-pointer font-bold">
+                Manual score entry
+              </summary>
+              <div className="mt-3">
+                <MatchEditor
+                  eventId={id}
+                  groupId={groupId}
+                  match={match}
+                  version={version}
+                  screenshot={extras.screenshot}
+                  object={extras.object}
+                  lineup={extras.lineup}
+                  defaults={extras.defaults}
+                  strictApproval={event.data.strict_approval}
+                  key={`${match}-${version}`}
+                  roster={roster.map((team) => ({
+                    ...team,
+                    logo: extras.logos[team.id],
+                  }))}
+                  points={rules.data.placement}
+                  multiplier={rules.data.kill_multiplier}
+                />
+              </div>
+            </details>
+          </div>
+          <details className="panel">
+            <summary className="cursor-pointer font-bold">
+              Revision history
+            </summary>
+            {revisions.data.length ? (
+              <ul className="mt-3 space-y-2">
+                {revisions.data.map((saved) => (
+                  <li key={saved.version}>
+                    Revision {saved.version} ·{" "}
+                    {saved.submitted ? "Submitted" : "Draft"} ·{" "}
+                    <time>{saved.created_at}</time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-zinc-400">
+                No saved revisions for this match.
+              </p>
+            )}
+          </details>
+        </>
+      )}
+      {!isMatch && (
+        <details className="settings-disclosure">
+          <summary>Review saved screenshot drafts</summary>
+          <div className="mt-3">{consolidated}</div>
+        </details>
+      )}
+    </>
+  );
+  const teamPanel = (
+    <>
+      <LayoutReview
+        kind="lobby"
+        lobby={{
+          group: groupId,
+          slots: assignments.data.flatMap(({ slot, team_id }) => {
             const team = recognition.eventTeams.find(
               (item) => item.id === team_id,
             );
@@ -343,113 +441,34 @@ export default async function Scrim({
                   },
                 ]
               : [];
-          })}
-          previous={roster
-            .filter(
-              (row) =>
-                row.selected && row.placement !== null && row.kills !== null,
-            )
-            .map((row) => ({
-              team_id: row.id,
-              placement: row.placement!,
-              kills: row.kills,
-              players: extras.lineup.some((player) => player.team_id === row.id)
-                ? extras.lineup
-                    .filter((player) => player.team_id === row.id)
-                    .map((player) => ({
-                      id: player.player_id,
-                      name: player.player_name,
-                      kills: player.kills ?? 0,
-                      slot: player.slot,
-                    }))
-                : null,
-            }))}
-        />
-        <details className="panel">
-          <summary className="cursor-pointer font-bold">
-            Manual score entry
-          </summary>
-          <div className="mt-3">
-            <MatchEditor
-              eventId={id}
-              groupId={groupId}
-              match={match}
-              version={version}
-              screenshot={extras.screenshot}
-              object={extras.object}
-              lineup={extras.lineup}
-              defaults={extras.defaults}
-              strictApproval={event.data.strict_approval}
-              key={`${match}-${version}`}
-              roster={roster.map((team) => ({
-                ...team,
-                logo: extras.logos[team.id],
-              }))}
-              points={rules.data.placement}
-              multiplier={rules.data.kill_multiplier}
-            />
-          </div>
-        </details>
-      </div>
-      <StandingsTabs
-        match={
-          <Standings
-            title={`Match ${match} standings`}
-            rows={(individual.data ?? []).map(
-              (row: import("@/components/standings").Standing) => ({
-                ...row,
-                logo: extras.logos[row.team_id],
-              }),
-            )}
-          />
-        }
-        overall={
-          <Standings
-            title="Overall standings"
-            rows={(overall.data ?? []).map(
-              (row: import("@/components/standings").Standing) => ({
-                ...row,
-                logo: extras.logos[row.team_id],
-              }),
-            )}
-          />
-        }
-        players={<PlayerLeaderboard rows={extras.leaders} />}
+          }),
+        }}
       />
-      <div className="flex flex-wrap gap-3">
-        <Link
-          className="action"
-          href={`/workspace/posters/${id}?kind=match&group=${groupId}&match=${match}`}
-        >
-          Match poster
-        </Link>
-        <Link className="action" href={`/workspace/posters/${id}?kind=overall`}>
-          Overall poster
-        </Link>
-        <Link className="action" href={`/workspace/posters/${id}?kind=players`}>
-          Top Fraggers poster
-        </Link>
-      </div>
+      <section className="panel">
+        <div className="page-header">
+          <h2 className="text-lg font-bold">Teams and rosters</h2>
+          <Link className="secondary" href="/workspace/rosters">
+            Open player directory
+          </Link>
+        </div>
+        <ul className="mt-3 divide-y divide-zinc-800">
+          {recognition.eventTeams.map((team) => (
+            <li
+              key={team.id}
+              className="flex items-center justify-between gap-2 py-2"
+            >
+              <strong>{team.name}</strong>
+              <span className="badge">
+                {team.registered_team_id ? "Roster linked" : "Needs roster"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <details className="panel">
-        <summary className="cursor-pointer font-bold">Revision history</summary>
-        {revisions.data.length ? (
-          <ul className="mt-3 space-y-2">
-            {revisions.data.map((saved) => (
-              <li key={saved.version}>
-                Revision {saved.version} ·{" "}
-                {saved.submitted ? "Submitted" : "Draft"} ·{" "}
-                <time>{saved.created_at}</time>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-zinc-400">
-            No saved revisions for this match.
-          </p>
-        )}
-      </details>
-      <details className="panel">
-        <summary className="cursor-pointer font-bold">Manage roster</summary>
+        <summary className="cursor-pointer font-bold">
+          Edit teams and logos
+        </summary>
         <div className="mt-4 grid gap-3">
           {active.map((team) => (
             <div
@@ -503,7 +522,138 @@ export default async function Scrim({
           )}
         </div>
       </details>
-      <BooyahLeaderboard rows={overall.data ?? []} />
+    </>
+  );
+  const standings = (
+    <>
+      <form className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="view" value="standings" />
+        <label>
+          Match for match standings
+          <select name="match" defaultValue={match}>
+            {Array.from({ length: matchCount }, (_, i) => (
+              <option key={i} value={i + 1}>
+                Match {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="secondary">Show match</button>
+      </form>
+      <StandingsTabs
+        initial={query.view === "standings" && isMatch ? 1 : 0}
+        match={
+          <Standings
+            title={`Match ${match} standings`}
+            rows={(individual.data ?? []).map(
+              (row: import("@/components/standings").Standing) => ({
+                ...row,
+                logo: extras.logos[row.team_id],
+              }),
+            )}
+          />
+        }
+        overall={
+          <Standings
+            title="Overall standings"
+            rows={(overall.data ?? []).map(
+              (row: import("@/components/standings").Standing) => ({
+                ...row,
+                logo: extras.logos[row.team_id],
+              }),
+            )}
+          />
+        }
+        players={<PlayerLeaderboard rows={extras.leaders} />}
+      />
+      <details className="settings-disclosure">
+        <summary>Booyah leaderboard</summary>
+        <div className="mt-3">
+          <BooyahLeaderboard rows={overall.data ?? []} />
+        </div>
+      </details>
+    </>
+  );
+  const posters = (
+    <section className="panel space-y-4">
+      <h2 className="text-lg font-bold">Choose a poster</h2>
+      <div className="flex flex-wrap gap-2">
+        <Link className="action" href={`/workspace/posters/${id}?kind=overall`}>
+          Overall standings
+        </Link>
+        <Link
+          className="secondary"
+          href={`/workspace/posters/${id}?kind=match&group=${groupId}&match=${match}`}
+        >
+          Match {match} results
+        </Link>
+        <Link
+          className="secondary"
+          href={`/workspace/posters/${id}?kind=players`}
+        >
+          Top Fraggers
+        </Link>
+      </div>
+    </section>
+  );
+  return (
+    <div className="space-y-5">
+      <Link className="back-link" href="/workspace/scrims">
+        ← Scrims
+      </Link>
+      <header className="page-header">
+        <div className="min-w-0">
+          <h1 className="page-title break-words">{event.data.name}</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            {published}/{matchCount} matches complete ·{" "}
+            {published === matchCount
+              ? "Completed"
+              : published
+                ? "In progress"
+                : "Scheduled"}
+          </p>
+        </div>
+        {!isMatch && nextMatch && (
+          <Link className="action" href={`${base}?match=${nextMatch}`}>
+            {latestByMatch.has(nextMatch) ? "Continue" : "Enter results for"}{" "}
+            match {nextMatch}
+          </Link>
+        )}
+      </header>
+      {query.notice && Object.hasOwn(alerts, query.notice) && (
+        <p role="status" className="panel">
+          {alerts[query.notice]}
+        </p>
+      )}
+      {event.data.organisation_id && (
+        <details className="settings-disclosure">
+          <summary>Event settings</summary>
+          <form
+            action={setCompetitiveApproval.bind(null, id, "scrims")}
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                name="strict"
+                defaultChecked={event.data.strict_approval}
+              />
+              Require a second organiser
+            </label>
+            <button className="secondary">Save approval mode</button>
+          </form>
+        </details>
+      )}
+      <EventSections
+        key={`${selectedView}-${match}-${isMatch}`}
+        initial={selectedView}
+        sections={[
+          { name: "Matches", content: matches },
+          { name: "Teams", content: teamPanel },
+          { name: "Standings", content: standings },
+          { name: "Posters", content: posters },
+        ]}
+      />
     </div>
   );
 }

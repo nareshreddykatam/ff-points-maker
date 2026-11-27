@@ -444,7 +444,7 @@ export function PosterCanvas({
   return (
     <section className="panel grid gap-4">
       <details className="rounded-lg border border-slate-800 p-3">
-        <summary className="cursor-pointer font-bold">Poster settings</summary>
+        <summary className="cursor-pointer font-bold">Customise poster</summary>
         <div className="mt-3 flex flex-wrap items-end gap-4">
           <label>
             Event title

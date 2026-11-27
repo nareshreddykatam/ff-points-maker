@@ -73,9 +73,8 @@ export function TournamentWizard({
     >
       <header>
         <p className="text-xs text-indigo-300">Step {step + 1} of 8</p>
-        <h2 className="text-xl font-bold">
-          Create tournament · {labels[step]}
-        </h2>
+        <h1 className="page-title">Create tournament</h1>
+        <h2 className="mt-2 text-lg font-semibold">{labels[step]}</h2>
         <progress
           max={8}
           value={step + 1}

@@ -113,3 +113,7 @@ A strict revision cannot be approved by its submitter. Scrim standings, player l
 ### Universal result attestation
 
 Migration `20261127114559_universal_result_attestation.sql` adds a deferred verification check for all new submitted revisions. It accepts a revision-scoped manual receipt from the submitting actor or a verified recognition record for every result row. The manual receipt has an optional screenshot path for standard manual-only results. Strict manual results still require match-scoped screenshot evidence and individual eliminations. Score calculation and strict approval use the existing RPCs. Historical revisions and their existing audit records are preserved.
+
+## V4.1 interface compatibility
+
+The V4.1 interface uses the existing event, group, slot, roster, result, and poster structures. Guided scrim creation resolves each submitted roster to the newly created group's assigned slot and uses the existing roster confirmation RPC. Unconfirmed candidates do not create roster records. V4.1 requires no new migration.

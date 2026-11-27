@@ -91,19 +91,22 @@ export function LayoutReview({
     <details className="rounded-lg border border-slate-800 p-3">
       <summary className="cursor-pointer font-bold">
         {kind === "lobby"
-          ? "Read lobby screenshot slots"
-          : "Compare scoreboard crops for one match"}
+          ? "Upload lobby screenshots"
+          : "Find matching screenshots"}
       </summary>
       {kind === "lobby" && (
-        <label className="mt-3 flex gap-2 items-center">
-          <input
-            type="checkbox"
-            checked={collectDiagnostics}
-            disabled={busy}
-            onChange={(event) => setCollectDiagnostics(event.target.checked)}
-          />
-          Collect private name crop diagnostics
-        </label>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm">Advanced</summary>
+          <label className="mt-3 flex gap-2 items-center">
+            <input
+              type="checkbox"
+              checked={collectDiagnostics}
+              disabled={busy}
+              onChange={(event) => setCollectDiagnostics(event.target.checked)}
+            />
+            Collect private name crop diagnostics
+          </label>
+        </details>
       )}
       {collectDiagnostics && diagnostics.length > 0 && (
         <button
@@ -169,7 +172,7 @@ export function LayoutReview({
           Images {pair.first} and {pair.second} share {pair.supportingGroups}{" "}
           OCR placement groups.{" "}
           {pair.shape &&
-            `Visual score crops: ${pair.shape.close}/${pair.shape.comparable}.`}
+            `Matching screenshot areas: ${pair.shape.close}/${pair.shape.comparable}.`}
           {pair.conflictingGroups > 0 &&
             " Check conflicting kills before merging."}
           {confirmPair && (

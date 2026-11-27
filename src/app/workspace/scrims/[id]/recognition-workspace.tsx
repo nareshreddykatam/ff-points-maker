@@ -28,6 +28,7 @@ type Props = {
   group: string;
   match: number;
   matchCount?: number;
+  lobbyManagedSeparately?: boolean;
   strictApproval?: boolean;
   version: number;
   points: number[];
@@ -38,7 +39,6 @@ type Props = {
   eventTeams: { id: string; name: string; registered_team_id: string | null }[];
   previous: MatchEntry[];
   tournament?: boolean;
-  lobbySlots?: import("./lobby-roster-card").LobbySlot[];
 };
 type Review = Proposal & {
   job: string;
@@ -488,112 +488,117 @@ export function RecognitionWorkspace(p: Props) {
     <section className="panel space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-xl font-black">Screenshot recognition</h2>
+          <h2 className="text-xl font-black">Add results from screenshots</h2>
           <p className="mt-1 text-sm text-slate-400">
-            1. Select match · 2. Upload screenshots · 3. Review and publish
+            Upload the scoreboard captures for this match. Review any uncertain
+            results before publishing.
           </p>
         </div>
-        <Link className="secondary" href="/workspace/rosters">
-          Manage registered rosters
-        </Link>
       </div>
-      <LayoutReview
-        kind="lobby"
-        lobby={
-          p.lobbySlots ? { group: p.group, slots: p.lobbySlots } : undefined
-        }
-      />
-      <LayoutReview
-        kind="result"
-        match={p.match}
-        matchCount={p.matchCount}
-        confirmPair={assignPair}
-      />
-      {(p.directory.length > 0 ||
-        p.eventTeams.some((team) => !team.registered_team_id)) && (
-        <details className="rounded-lg border border-slate-800 p-3">
-          <summary className="cursor-pointer font-bold">
-            Link registered teams before recognition
-          </summary>
-          <div className="mt-3 grid items-end gap-2 sm:grid-cols-3">
-            <label>
-              Event team
-              <select
-                aria-label="Event team"
-                value={eventTeam}
-                onChange={(e) => setEventTeam(e.target.value)}
+      <details className="settings-disclosure">
+        <summary>Pair screenshots or manage linked rosters</summary>
+        <div className="mt-3 space-y-3">
+          <Link className="secondary" href="/workspace/rosters">
+            Open player directory
+          </Link>
+          {!p.lobbyManagedSeparately && <LayoutReview kind="lobby" />}
+          <LayoutReview
+            kind="result"
+            match={p.match}
+            matchCount={p.matchCount}
+            confirmPair={assignPair}
+          />
+          {(p.directory.length > 0 ||
+            p.eventTeams.some((team) => !team.registered_team_id)) && (
+            <details className="rounded-lg border border-slate-800 p-3">
+              <summary className="cursor-pointer font-bold">
+                Link registered teams before recognition
+              </summary>
+              <div className="mt-3 grid items-end gap-2 sm:grid-cols-3">
+                <label>
+                  Event team
+                  <select
+                    aria-label="Event team"
+                    value={eventTeam}
+                    onChange={(e) => setEventTeam(e.target.value)}
+                  >
+                    <option value="">Select event team</option>
+                    {p.eventTeams
+                      .filter((team) => !team.registered_team_id)
+                      .map((team) => (
+                        <option value={team.id} key={team.id}>
+                          {team.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Registered roster
+                  <select
+                    aria-label="Registered roster"
+                    value={registered}
+                    onChange={(e) => setRegistered(e.target.value)}
+                  >
+                    <option value="">Select registered team</option>
+                    {p.directory.map((team) => (
+                      <option value={team.id} key={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!eventTeam || !registered || busy}
+                  onClick={async () => {
+                    const result = await linkRoster(eventTeam, registered);
+                    setStatus(result.error ?? "Roster linked.");
+                    if (!result.error) {
+                      setEventTeam("");
+                      setRegistered("");
+                      router.refresh();
+                    }
+                  }}
+                >
+                  Link roster
+                </button>
+              </div>
+            </details>
+          )}
+          {p.directory.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="secondary"
+                disabled={!registered || busy}
+                onClick={async () => {
+                  const answer = await addRosterToGroup(p.group, registered);
+                  setStatus(
+                    answer.error ??
+                      "Registered team added to this match group.",
+                  );
+                  if (!answer.error) router.refresh();
+                }}
               >
-                <option value="">Select event team</option>
-                {p.eventTeams
-                  .filter((team) => !team.registered_team_id)
-                  .map((team) => (
-                    <option value={team.id} key={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-              </select>
+                Add selected registered team
+              </button>
+            </div>
+          )}
+          <details className="settings-disclosure">
+            <summary>Screenshot format</summary>{" "}
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={scoreboardMode}
+                disabled={busy}
+                onChange={(event) => setScoreboardMode(event.target.checked)}
+              />
+              Free Fire esports scoreboard layout
             </label>
-            <label>
-              Registered roster
-              <select
-                aria-label="Registered roster"
-                value={registered}
-                onChange={(e) => setRegistered(e.target.value)}
-              >
-                <option value="">Select registered team</option>
-                {p.directory.map((team) => (
-                  <option value={team.id} key={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!eventTeam || !registered || busy}
-              onClick={async () => {
-                const result = await linkRoster(eventTeam, registered);
-                setStatus(result.error ?? "Roster linked.");
-                if (!result.error) {
-                  setEventTeam("");
-                  setRegistered("");
-                  router.refresh();
-                }
-              }}
-            >
-              Link roster
-            </button>
-          </div>
-        </details>
-      )}
-      {p.directory.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="secondary"
-            disabled={!registered || busy}
-            onClick={async () => {
-              const answer = await addRosterToGroup(p.group, registered);
-              setStatus(
-                answer.error ?? "Registered team added to this match group.",
-              );
-              if (!answer.error) router.refresh();
-            }}
-          >
-            Add selected registered team
-          </button>
+          </details>
         </div>
-      )}
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={scoreboardMode}
-          disabled={busy}
-          onChange={(event) => setScoreboardMode(event.target.checked)}
-        />
-        Free Fire esports scoreboard layout
-      </label>
+      </details>
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
