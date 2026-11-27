@@ -1,6 +1,17 @@
 import type { Evidence, ScreenRead } from "./layout-evidence";
 
 type Box = Evidence["box"];
+export type NameDiagnostic = {
+  slot: number | null;
+  position: number;
+  variant: "contrast" | "threshold";
+  original: string;
+  processed?: string;
+  text?: string;
+  confidence?: number;
+  characters?: { text: string; confidence: number }[];
+  issue?: string;
+};
 type Region = { box: Box; digit?: boolean; gold?: boolean };
 
 // Narrow, repeated tall strokes are independent evidence for the only
@@ -105,6 +116,7 @@ export async function readFreeFireScreen(
   file: Blob,
   kind: ScreenRead["kind"],
   progress: (message: string) => void,
+  diagnostic?: (entry: NameDiagnostic) => void,
 ): Promise<ScreenRead> {
   const { createWorker, PSM } = await import("tesseract.js");
   const assets = location.origin + "/ocr-assets";
@@ -215,11 +227,18 @@ export async function readFreeFireScreen(
     });
   }
 
-  async function readName(region: Region, variant: "contrast" | "threshold") {
+  async function readName(
+    region: Region,
+    variant: "contrast" | "threshold",
+    slot: number | null,
+    position: number,
+  ) {
     const [x, y, w, h] = region.box;
     const crop = document.createElement("canvas");
-    crop.height = 56;
-    crop.width = Math.round((56 * w * image.width) / (h * image.height));
+    crop.height = variant === "contrast" ? 56 : 72;
+    crop.width = Math.round(
+      (crop.height * w * image.width) / (h * image.height),
+    );
     const ctx = crop.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     ctx.drawImage(
@@ -233,6 +252,9 @@ export async function readFreeFireScreen(
       crop.width,
       crop.height,
     );
+    const original = diagnostic ? crop.toDataURL() : "";
+    const report = (entry: Partial<NameDiagnostic>) =>
+      diagnostic?.({ slot, position, variant, original, ...entry });
     const pixels = ctx.getImageData(0, 0, crop.width, crop.height);
     const histogram = Array<number>(256).fill(0);
     const gray = new Uint8Array(pixels.data.length / 4);
@@ -248,7 +270,10 @@ export async function readFreeFireScreen(
     let count = 0;
     while (bright > 80 && count < gray.length * 0.025)
       count += histogram[bright--];
-    if (bright < 104) return;
+    if (bright < 104) {
+      report({ issue: "Insufficient bright text contrast" });
+      return;
+    }
     const threshold = Math.max(85, Math.round(bright * 0.65));
     let left = crop.width,
       top = crop.height,
@@ -281,8 +306,12 @@ export async function readFreeFireScreen(
       right - left < 8 ||
       bottom - top < 7 ||
       bottom - top > crop.height * 0.85
-    )
+    ) {
+      report({
+        issue: "Text bounds empty or dominated by background and border",
+      });
       return;
+    }
     ctx.putImageData(pixels, 0, 0);
     const line = document.createElement("canvas");
     line.width = right - left + 25;
@@ -302,8 +331,33 @@ export async function readFreeFireScreen(
       right - left + 1,
       bottom - top + 1,
     );
-    const { data } = await worker.recognize(line);
+    await worker.setParameters({
+      tessedit_pageseg_mode:
+        variant === "contrast" ? PSM.SINGLE_LINE : PSM.RAW_LINE,
+    });
+    const { data } = await worker.recognize(
+      line,
+      {},
+      diagnostic ? { blocks: true } : {},
+    );
     const text = data.text.trim().replace(/\s+/g, " ");
+    report({
+      processed: diagnostic ? line.toDataURL() : undefined,
+      text,
+      confidence: data.confidence,
+      characters: data.blocks?.flatMap((block) =>
+        block.paragraphs.flatMap((paragraph) =>
+          paragraph.lines.flatMap((line) =>
+            line.words.flatMap((word) =>
+              word.symbols.map((symbol) => ({
+                text: symbol.text,
+                confidence: symbol.confidence,
+              })),
+            ),
+          ),
+        ),
+      ),
+    });
     if (!/[\p{L}\p{N}]{2}/u.test(text)) return;
     return {
       text,
@@ -395,8 +449,19 @@ export async function readFreeFireScreen(
           variantsByRow.push([]);
           continue;
         }
-        const contrast = await readName(clipped, "contrast");
-        const threshold = await readName(clipped, "threshold");
+        const slot = Number(labels[Math.floor(index / 4)]?.text) || null;
+        const contrast = await readName(
+          clipped,
+          "contrast",
+          slot,
+          (index % 4) + 1,
+        );
+        const threshold = await readName(
+          clipped,
+          "threshold",
+          slot,
+          (index % 4) + 1,
+        );
         variantsByRow.push(
           [contrast, threshold].filter((name): name is Evidence => !!name),
         );
@@ -424,25 +489,55 @@ export async function readFreeFireScreen(
       top: 0.231 + i * 0.131,
       right: false,
     }));
-    // Scan right-panel labels at several offsets because this panel scrolls.
-    const scanned = await read(
-      Array.from({ length: 23 }, (_, i) => ({
-        box: [0.563, 0.223 + i * 0.028, 0.034, 0.047],
-        digit: true,
-      })),
-    );
-    for (const label of scanned) {
-      const number = Number(label?.text);
-      if (!label || number < 6 || number > 12 || label.confidence < 65)
-        continue;
-      const top = label.box[1] + 0.023 - 0.053;
+    // Read the independent scrolling column twice. Full-height score rows
+    // are only proposed when the label is supported by an observed OCR crop.
+    const rankRegions = Array.from({ length: 25 }, (_, index) => ({
+      box: [0.563, 0.211 + index * 0.027, 0.035, 0.047] as Box,
+      digit: true,
+    }));
+    const sparseRanks = await read(rankRegions);
+    const isolatedRanks = await read(rankRegions, true, true);
+    const observations = sparseRanks
+      .map((value, index) => [value, isolatedRanks[index]])
+      .flatMap((values) =>
+        values.filter(
+          (value): value is Evidence =>
+            !!value &&
+            /^[6-9]$|^1[0-2]$/.test(value.text) &&
+            value.confidence >= 65,
+        ),
+      );
+    const ordered = observations
+      .map((label) => {
+        const close = observations.filter(
+          (other) =>
+            other.text === label.text &&
+            Math.abs(other.box[1] - label.box[1]) < 0.033,
+        );
+        return {
+          label,
+          weight: close.length,
+          top:
+            close.reduce((sum, value) => sum + value.box[1], 0) / close.length +
+            0.023 -
+            0.053,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.weight - a.weight || b.label.confidence - a.label.confidence,
+      );
+    for (const { label, top } of ordered) {
+      const number = Number(label.text);
       if (
-        top < 0.216 ||
-        top > 0.76 ||
+        top < 0.17 ||
+        top > 0.827 ||
         placements.some(
           (group) =>
             group.number === number ||
-            (group.right && Math.abs(group.top - top) < 0.06),
+            (group.right &&
+              (Math.abs(group.top - top) < 0.063 ||
+                group.top < top !== group.number < number)),
         )
       )
         continue;
@@ -472,7 +567,11 @@ export async function readFreeFireScreen(
           digit: true,
           gold: true,
         };
-        return { name, kills };
+        return {
+          name,
+          kills,
+          visible: !right || (y >= 0.222 && y + 0.036 <= 0.865),
+        };
       }),
     );
     progress("Reading player names and eliminations");
@@ -491,6 +590,7 @@ export async function readFreeFireScreen(
         number,
         rows: cells.slice(i * 4, i * 4 + 4).map((_, j) => {
           const index = i * 4 + j;
+          if (!cells[index].visible) return {};
           const primary = kills[index];
           const alternative = alternateKills[index];
           return {

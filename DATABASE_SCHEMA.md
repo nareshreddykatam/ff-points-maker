@@ -95,3 +95,7 @@ Migration `20261127023817_recognition_manual_verification.sql` adds nullable ver
 ### Confirmed lobby roster registration
 
 Migration `20261127024836_confirmed_lobby_registration.sql` adds an authenticated RPC that checks slot management and registry permissions, locks the target group, verifies the expected event team, creates the reusable roster and links an immutable event snapshot. Existing linked or scored teams are rejected. Existing reusable rosters can be linked through the established roster workflow.
+
+### Recognition evidence submission constraint
+
+Migration `20261127042029_require_recognition_review_on_submit.sql` adds a deferred constraint trigger on submitted result revisions. When the match has recognition evidence, each saved result needs a manual review from a ready extraction in that transaction. A recognition-source insert locks the same group row used by result writes. Earlier revisions are preserved.

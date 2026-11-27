@@ -88,3 +88,25 @@ Two more rosters were manually reviewed and linked to the isolated event. Slots 
 Placement, individual-kill and team-identification coverage outside the prior annotated sample remains unverified. The real event still lacks eight verified rosters, complete match drafts, and independently verified standings, leaderboard, Top Fraggers and poster outputs. No real results were published. Competitive second-person approval and field-level auditing across every publishing path remain pending.
 
 Verification passed for 19 unit tests, all 14 linked pgTAP suites, 32 hosted Data API checks, the desktop and mobile browser regressions, lint, formatting, TypeScript and the production build. Chromium received the authenticated PNG attachment. Native file saving was unavailable.
+
+## Player diagnostics and right-panel benchmark
+
+The real lobby run retained all 48 positions in a private diagnostic archive and local HTML viewer. The archive includes 96 preprocessing attempts, 92 processed crops and 92 character-confidence traces. The other four attempts recorded rejection reasons. Both passes on slot 3 player 4 rejected the text bounds. Both passes on slot 9 player 1 reported insufficient bright-text contrast. The viewer shows every crop and reading. For other disagreements, decorative symbols, small glyphs and low-confidence characters remain diagnostic clues rather than proven causes.
+
+| Metric                                | Correct | Incorrect | Uncertain | Missing |
+| ------------------------------------- | ------: | --------: | --------: | ------: |
+| Lobby slot labels                     |      12 |         0 |         0 |       0 |
+| Lobby names, exact transcription      |       4 |         4 |        39 |       1 |
+| Lobby names, normalized transcription |       6 |         2 |        39 |       1 |
+| Screenshot pair suggestions           |       6 |         0 |         0 |       0 |
+| Visible right-panel rank labels       |      60 |         0 |         0 |      12 |
+
+Unopposed lobby name coverage decreased from 11 to 8 out of 48 positions. The new runs surface more candidate disagreements. Normalized transcription measures text agreement and cannot substitute for an independently verified identity benchmark. No manually reviewed values are counted as automatic successes.
+
+All 12 match captures were processed individually for right-panel ranks. Rank 11 was missing from images 2 through 12. Rank 8 was also missing from image 8. Correct rank labels do not establish correct alignment of the corresponding player or kill rows. Full player, kill and team accuracy remains unmeasured. Pair suggestions stayed six out of six with no false match suggestions. The current UI still flags kill disagreements in pairs 2/5 and 6/7. Complete placement and kill reconciliation is pending for all six pairs.
+
+The organiser confirmed players 3 and 4 for slot 3 and player 4 for slot 11. Those two rosters required eight reviewed fills. They were saved through the existing roster confirmation flow and brought the acceptance event to six linked rosters after refresh. The private correction log records the original form value and the source of each fill.
+
+The development database now rejects unaudited submission on any match that already has recognition evidence. Hosted pgTAP forces the deferred check for a direct player-match RPC and the proper audited RPC. Field-level verification outside recognitions and optional second-person approval remain incomplete. No real match was published.
+
+Checks passed for 19 unit tests, all 14 hosted pgTAP suites, 32 hosted Data API checks, lint, formatting, the production build and the V2 and V3 browser suites. Chromium received the PNG attachment. Native file saving remained unverified.

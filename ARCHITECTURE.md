@@ -48,3 +48,7 @@ Reviewed lobby names resolve against a locked group slot in PostgreSQL and creat
 ### Lobby transcription and pair suggestions
 
 Lobby names use bounded single-line crops with two luminance preprocessing variants alongside the existing OCR pass. Review retains alternative transcriptions without selecting between conflicting readings. Complementary scoreboard suggestions use alignment-tolerant masks of the twenty elimination cells in the fixed left panel. An organiser confirms the suggested pair for the selected match. Kill conflicts remain independent of pairing evidence.
+
+### Diagnostic crops and reviewed publication
+
+The optional lobby diagnostic export stays on the client and includes original crops, segmentation variants, character confidence and preprocessing rejection reasons. The result reader obtains right-side labels from the independently scrolling column and withholds clipped rows. Matches with recognition evidence go through audited review before a submitted revision can commit.

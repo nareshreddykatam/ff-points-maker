@@ -104,3 +104,12 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [ ] Verify and persist the remaining eight rosters. Resolve decorative IGN differences and occluded names before linking an immutable snapshot.
 - [ ] Annotate placements, player identities and eliminations across all right panels. Assign the confirmed pairs to match numbers and verify all 72 team result rows before submitting.
 - [ ] Complete cross-path field evidence and optional second-person approval, then compare published standings, leaderboard, Top Fraggers and poster PNGs with independent ground truth.
+
+### Player diagnostics and guarded submission
+
+- [x] Export all real lobby name crops and both preprocessing traces with per-character confidence.
+- [x] Save organiser-confirmed slots 3 and 11 and verify the linked rosters after refresh.
+- [x] Recheck score-crop pairing and benchmark the 72 visible right-panel rank labels.
+- [x] Add a common result-revision gate for matches with recognition evidence and verify the direct-RPC denial in development.
+- [ ] Review the remaining six team rosters, rank 11 across images 2–12, rank 8 in image 8, and all unverified player and kill fields before finalising six match drafts.
+- [ ] Complete optional second-person approval and field-level auditing, confirm match-number assignments, and verify published standings, leaderboards and posters against independently checked results.

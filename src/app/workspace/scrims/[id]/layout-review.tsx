@@ -1,6 +1,7 @@
 "use client";
 
 import { LobbyRosterCard, type LobbySlot } from "./lobby-roster-card";
+import type { NameDiagnostic } from "@/lib/events/ocr-layout";
 import { useState } from "react";
 import {
   compareResults,
@@ -24,6 +25,10 @@ export function LayoutReview({
   const [sources, setSources] = useState<File[]>([]);
   const [reads, setReads] = useState<ScreenRead[]>([]);
   const [status, setStatus] = useState("");
+  const [collectDiagnostics, setCollectDiagnostics] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<
+    (NameDiagnostic & { capture: number })[]
+  >([]);
   const [busy, setBusy] = useState(false);
   const pairs =
     kind === "result"
@@ -47,16 +52,24 @@ export function LayoutReview({
     try {
       const { readFreeFireScreen } = await import("@/lib/events/ocr-layout");
       const batch: ScreenRead[] = [];
+      const audit: (NameDiagnostic & { capture: number })[] = [];
       for (const [index, file] of files.slice(0, 20).entries()) {
         batch.push(
-          await readFreeFireScreen(file, kind, (message) =>
-            setStatus(
-              `${index + 1}/${Math.min(files.length, 20)} · ${message}`,
-            ),
+          await readFreeFireScreen(
+            file,
+            kind,
+            (message) =>
+              setStatus(
+                `${index + 1}/${Math.min(files.length, 20)} · ${message}`,
+              ),
+            collectDiagnostics
+              ? (entry) => audit.push({ ...entry, capture: index + 1 })
+              : undefined,
           ),
         );
       }
       setReads(batch);
+      setDiagnostics(audit);
       setSources(files.slice(0, 20));
       setBatchVersion((value) => value + 1);
       setStatus("Recognition complete. Check missing and conflicting fields.");
@@ -73,6 +86,36 @@ export function LayoutReview({
           ? "Read lobby screenshot slots"
           : "Compare scoreboard crops for one match"}
       </summary>
+      {kind === "lobby" && (
+        <label className="mt-3 flex gap-2 items-center">
+          <input
+            type="checkbox"
+            checked={collectDiagnostics}
+            disabled={busy}
+            onChange={(event) => setCollectDiagnostics(event.target.checked)}
+          />
+          Collect private name crop diagnostics
+        </label>
+      )}
+      {diagnostics.length > 0 && (
+        <button
+          type="button"
+          className="secondary mt-3"
+          onClick={() => {
+            const file = new Blob([JSON.stringify(diagnostics, null, 2)], {
+              type: "application/json",
+            });
+            const url = URL.createObjectURL(file);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "ff-lobby-name-diagnostics.json";
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+          }}
+        >
+          Download name crop diagnostics
+        </button>
+      )}
       <label className="mt-3 block">
         {kind === "lobby"
           ? "Lobby screenshots"
