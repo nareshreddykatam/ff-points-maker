@@ -14,3 +14,7 @@ Use dedicated beta accounts and isolated test events. Confirm the tester account
 ## Rollback
 
 Promote a previously verified, access-controlled deployment from the Vercel deployment history when one exists. For an initial deployment with no safe predecessor, remove beta access by clearing the server-side allowlist and redeploying, or disable the deployment. Leave the linked Supabase data and migrations intact. The source baseline predates the beta controls.
+
+## Public demo
+
+Production visits to the root open the browser-only demo. Team and score edits stay in local storage. Screenshots are read by the browser OCR worker and never uploaded. Personal and organisation workspaces, storage and platform administration still use the authenticated routes. The public demo supports a single match and cannot publish official results.
