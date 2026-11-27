@@ -15,7 +15,8 @@ export default async function Settings({
   searchParams: Promise<{ notice?: string }>;
 }) {
   const { notice } = await searchParams;
-  const { client, userId, email, demoRole } = await requireSession();
+  const { client, userId, email, demoRole, sharedWorkspace } =
+    await requireSession();
   const { data, error } = await client
     .from("profiles")
     .select("display_name")
@@ -51,7 +52,7 @@ export default async function Settings({
             <button className="action justify-self-start">Save profile</button>
           </form>
         )}
-        {!demoRole && (
+        {!demoRole && !sharedWorkspace && (
           <form action={signOut} className="mt-6">
             <button className="min-h-11 cursor-pointer font-semibold underline">
               Sign out

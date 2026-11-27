@@ -15,6 +15,8 @@ Use dedicated beta accounts and isolated test events. Confirm the tester account
 
 Promote a previously verified, access-controlled deployment from the Vercel deployment history when one exists. For an initial deployment with no safe predecessor, remove beta access by clearing the server-side allowlist and redeploying, or disable the deployment. Leave the linked Supabase data and migrations intact. The source baseline predates the beta controls.
 
-## Public demo
+## Login-free development workspace
 
-Production visits to the root open the browser-only demo. Team and score edits stay in local storage. Screenshots are read by the browser OCR worker and never uploaded. Personal and organisation workspaces, storage and platform administration still use the authenticated routes. The public demo supports a single match and cannot publish official results.
+The original application opens at /workspace. Enable FF_SHARED_WORKSPACE only after applying the shared-workspace isolation migration and verifying a fresh restricted identity on the linked development project. Keep the existing authentication configuration for private routes. Configure FF_SHARED_SUPABASE_URL, FF_SHARED_SUPABASE_PUBLISHABLE_KEY, FF_SHARED_WORKSPACE_USER_ID, FF_SHARED_WORKSPACE_EMAIL, and FF_SHARED_WORKSPACE_PASSWORD as server-only variables. Provision a non-admin Auth user with app metadata ff_shared_workspace set to true. The shared workspace does not expose registration. Verify workspace, cross-project denial, and private storage before assigning production.
+
+The development workspace shares edits across visitors. Independent approval still needs two authorised people, and cannot be attributed to a single shared account. Keep the official workspace protected.

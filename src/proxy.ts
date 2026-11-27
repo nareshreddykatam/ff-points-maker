@@ -3,10 +3,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { readSupabaseConfig } from "@/lib/supabase/config";
 import { allowsLocalDemo, demoCookie, isDemoRole } from "@/lib/auth/demo";
 
+import { sharedWorkspaceRoute } from "@/lib/auth/shared-workspace-policy";
+
 export async function proxy(request: NextRequest) {
+  request.headers.delete("x-ff-shared-workspace");
   request.headers.delete("x-ff-admin-session");
   request.headers.delete("x-ff-local-demo-role");
-  const adminArea = request.nextUrl.pathname.startsWith("/admin");
+  if (
+    sharedWorkspaceRoute(
+      process.env.FF_SHARED_WORKSPACE,
+      request.nextUrl.pathname,
+    )
+  ) {
+    if (request.method === "POST") {
+      const length = Number(request.headers.get("content-length"));
+      if (!Number.isSafeInteger(length) || length < 1 || length > 4_000_000)
+        return new NextResponse(
+          "Workspace request exceeds the public upload limit.",
+          { status: 413 },
+        );
+    }
+    request.headers.set("x-ff-shared-workspace", "1");
+    const response = NextResponse.next({ request });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+  const pathname = request.nextUrl.pathname;
+  const adminArea = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (!adminArea && !sharedWorkspaceRoute("1", pathname))
+    return NextResponse.next({ request });
   const { url, publishableKey } = readSupabaseConfig(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
@@ -89,4 +114,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/workspace/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/((?!_next/|ocr-assets/|favicon.ico).*)"] };

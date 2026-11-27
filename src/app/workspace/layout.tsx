@@ -6,13 +6,20 @@ export default async function WorkspaceLayout({
 }: {
   children: ReactNode;
 }) {
-  const { demoRole } = await requireSession();
+  const { demoRole, sharedWorkspace } = await requireSession();
   return (
     <WorkspaceShell demoRole={demoRole === "admin" ? null : demoRole}>
-      {process.env.NODE_ENV === "production" && (
-        <p className="mb-4 rounded border border-lime-300/30 px-3 py-2 text-sm text-lime-200">
-          Private beta
+      {sharedWorkspace ? (
+        <p className="mb-4 text-sm text-amber-200">
+          Shared development workspace. Other visitors can see entries and
+          screenshots added here.
         </p>
+      ) : (
+        process.env.NODE_ENV === "production" && (
+          <p className="mb-4 rounded border border-lime-300/30 px-3 py-2 text-sm text-lime-200">
+            Private beta
+          </p>
+        )
       )}
       {children}
     </WorkspaceShell>
