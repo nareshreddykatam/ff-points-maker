@@ -1,5 +1,15 @@
 # FF Points Maker local implementation
 
+## V3 screenshot recognition
+
+V3 registers reusable team rosters and preserves event snapshots when players transfer. Match screenshots enter a private, deduplicated review queue. The organiser can approve an individual draft, apply validated results together, or submit a complete match through the existing scoring workflow.
+
+Tesseract.js was chosen for a self-hosted browser workflow without a separate OCR service. PaddleOCR would require an additional local inference runtime. A hosted vision service would introduce credential, cost and data-transfer requirements. This selection was architectural and is not a comparative accuracy benchmark.
+
+The Chromium test used one synthetic scoreboard. It identified both registered players, recovered both kill counts from isolated score cells, recovered the placement, rejected identical bytes, and published nine points under the existing rules. Genuine Free Fire and Free Fire MAX screenshots are still required to measure accuracy and validate the layout heuristics. Native Android and iOS PNG saving are also pending device tests.
+
+The V3 Cloud checks passed 16 new pgTAP assertions and 32 hosted access checks. The V2 browser regression passed, including the manual fallback, XLSX import and export, advancement, poster attachment and the separate administration area.
+
 ## V2 redesign
 
 V2 adds the mobile workspace shell, event cards, creation wizards, searchable team editor, six-player scoring, private screenshot preview, responsive standings, a template gallery, an authenticated PNG attachment, and separately scoped platform administration.

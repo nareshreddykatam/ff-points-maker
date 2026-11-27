@@ -69,6 +69,10 @@ Organisation creation, paired owner membership, owner transfer, invitations and 
 
 ## Integrity and concurrency
 
+V3 migrations `20261126001300` and `20261126001400` add organisation- or owner-scoped roster directories, stable player IDs, dated team memberships, and immutable event snapshots. The per-event player and normalized IGN constraints prevent duplicate registrations. Recognition jobs are unique by match and SHA-256. Scored reviews reference the screenshot, reviewer, corrected values and match revision. Uploads use the existing private bucket.
+
+`20261127020127` retains OCR attempts and freezes the extraction used for each approval so that a retry cannot alter prior evidence.
+
 Use foreign keys and same-parent composite keys to prevent cross-event and cross-org references, including roster/result links, scoring rules and advancement routes. Use bounded ordinal keys for 12-slot and 12-roster limits, positive configured match counts, valid position checks and nonnegative integer kills. Use a uniqueness constraint for one current assignment per slot and prevent a team occupying multiple active slots in the same group. Use transactional validation and locking for capacity across multiple rows, swaps, approval transitions and qualification. Index ownership, membership, group, match, revision and asset lookups used by policies and standings. Resolve historical deletion and retention semantics before defining destructive foreign-key actions.
 
 ## Policy matrix

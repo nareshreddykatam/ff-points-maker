@@ -1,3 +1,6 @@
+import { BooyahLeaderboard } from "@/components/booyah-leaderboard";
+import { loadRecognition } from "@/lib/events/recognition-data";
+import { RecognitionWorkspace } from "./recognition-workspace";
 import { MatchSelector } from "@/components/match-selector";
 import { StandingsTabs } from "@/components/standings-tabs";
 import { readMatchExtras } from "@/lib/events/match-data";
@@ -88,7 +91,7 @@ export default async function Scrim({
   const revision = revisions.data[0];
   const version = revision?.version ?? 0;
   const object = revision?.screenshot_path ?? null;
-  const [previous, extras] = await Promise.all([
+  const [previous, extras, recognition] = await Promise.all([
     client
       .from("match_results")
       .select("team_id,team_name,placement,raw_kills")
@@ -96,6 +99,7 @@ export default async function Scrim({
       .eq("match_number", match)
       .eq("version", version),
     readMatchExtras(client, id, groupId, match, version, object),
+    loadRecognition(client, id, groupId, match),
   ]);
   if (previous.error) throw Error("Unable to load this revision.");
   const old = new Map(previous.data.map((row) => [row.team_id, row]));
@@ -144,23 +148,62 @@ export default async function Scrim({
         completed={extras.completed}
         count={matchCount}
       />
-      <MatchEditor
-        eventId={id}
-        groupId={groupId}
-        match={match}
-        version={version}
-        screenshot={extras.screenshot}
-        object={extras.object}
-        lineup={extras.lineup}
-        defaults={extras.defaults}
-        key={`${match}-${version}`}
-        roster={roster.map((team) => ({
-          ...team,
-          logo: extras.logos[team.id],
-        }))}
-        points={rules.data.placement}
-        multiplier={rules.data.kill_multiplier}
-      />
+      <div className="space-y-4">
+        <RecognitionWorkspace
+          key={`${id}-${match}-${version}`}
+          event={id}
+          group={groupId}
+          match={match}
+          version={version}
+          points={rules.data.placement}
+          multiplier={rules.data.kill_multiplier}
+          {...recognition}
+          previous={roster
+            .filter(
+              (row) =>
+                row.selected && row.placement !== null && row.kills !== null,
+            )
+            .map((row) => ({
+              team_id: row.id,
+              placement: row.placement!,
+              kills: row.kills,
+              players: extras.lineup.some((player) => player.team_id === row.id)
+                ? extras.lineup
+                    .filter((player) => player.team_id === row.id)
+                    .map((player) => ({
+                      id: player.player_id,
+                      name: player.player_name,
+                      kills: player.kills ?? 0,
+                      slot: player.slot,
+                    }))
+                : null,
+            }))}
+        />
+        <details className="panel">
+          <summary className="cursor-pointer font-bold">
+            Manual score entry
+          </summary>
+          <div className="mt-3">
+            <MatchEditor
+              eventId={id}
+              groupId={groupId}
+              match={match}
+              version={version}
+              screenshot={extras.screenshot}
+              object={extras.object}
+              lineup={extras.lineup}
+              defaults={extras.defaults}
+              key={`${match}-${version}`}
+              roster={roster.map((team) => ({
+                ...team,
+                logo: extras.logos[team.id],
+              }))}
+              points={rules.data.placement}
+              multiplier={rules.data.kill_multiplier}
+            />
+          </div>
+        </details>
+      </div>
       <StandingsTabs
         match={
           <Standings
@@ -270,6 +313,7 @@ export default async function Scrim({
           )}
         </div>
       </details>
+      <BooyahLeaderboard rows={overall.data ?? []} />
     </div>
   );
 }

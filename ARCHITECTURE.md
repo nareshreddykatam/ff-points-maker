@@ -18,6 +18,8 @@ The workspace now provides live summary metrics and event history from RLS-scope
 
 ## Workflows
 
+V3 runs self-hosted Tesseract.js WebAssembly in the browser. Preprocessing resizes and increases contrast before recognition. Words, regions and confidence populate a review queue. The application matches against event roster snapshots using normalized IGNs, exact UIDs, aliases, tag evidence and guarded fuzzy matching. The organiser confirms results before PostgreSQL recalculates points through the existing revision workflow.
+
 Scrim setup accepts custom integer placement points and defaults the editor fields to zero. The kill multiplier defaults to one. Matches are materialised lazily. Latest submitted revisions feed standings and subsequent drafts leave published scores in place. Ranking uses lowercase name with database C collation provisionally and a stable team ID only when all five product keys tie.
 
 - **Event and roadmap.** Use a shared event model for scrims and tournaments. A scrim can use one round and group internally. A tournament groups matches by round and records explicit links between qualifying groups and destination groups. Validate capacity and route configuration on the server before applying a roadmap update. Event History reads from the same authorised records.

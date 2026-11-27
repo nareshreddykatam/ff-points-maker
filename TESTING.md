@@ -25,6 +25,8 @@ The 72-team test uses six qualifying groups of 12 and three destination groups. 
 
 ## Browser
 
+Run `npm run test:browser:recognition` with the local demo started. The script renders a known scoreboard and exercises the real OCR worker, private bulk upload, deduplication, review, publication and player standings. The fixture is synthetic. For organiser acceptance, record exact player-name, kill and placement accuracy independently on representative Free Fire and Free Fire MAX screenshots. Keep all organiser images out of Git and retain the existing native PNG acceptance steps.
+
 ### V2 browser runs
 
 Start the local demo and run `npm run test:browser:demo`. Set `BROWSER_ARTIFACT_DIR` to an external path to capture the requested screenshots. The script uses Chromium and validates the 360, 390, 430, 768 and 1440 px layouts. It generates fixtures in the demo workspace.

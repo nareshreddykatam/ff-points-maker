@@ -78,7 +78,7 @@ try {
     viewport: { width: 390, height: 920 },
     acceptDownloads: true,
   });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   await page.goto(origin + "/workspace/scrims#create-scrim");
   await screenshots(page, "mobile-scrim-creation");
   await page.getByLabel("Scrim name").fill(name);
@@ -94,6 +94,7 @@ try {
   await page.getByRole("button", { name: "Create scrim", exact: true }).click();
   await page.getByRole("heading", { name, exact: true }).waitFor();
   const matchUrl = page.url();
+  await page.getByText("Manual score entry", { exact: true }).click();
   const blob = await page.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = 720;
@@ -112,7 +113,7 @@ try {
     await route.continue();
   });
   await page
-    .locator('input[type="file"]')
+    .locator('details[open] input[type="file"]')
     .first()
     .setInputFiles({
       name: "results.png",
@@ -127,6 +128,7 @@ try {
   );
   await page.getByText("Screenshot saved.", { exact: true }).waitFor();
   await page.reload();
+  await page.getByText("Manual score entry", { exact: true }).click();
   const image = page
     .getByRole("img", { name: "Uploaded match-end results", exact: true })
     .first();
@@ -197,6 +199,8 @@ try {
   await screenshots(page, "player-leaderboard");
   await page.getByRole("link", { name: "Next match", exact: true }).click();
   await page.getByText("Match 2 of 2", { exact: true }).waitFor();
+  if (!(await teamSearch.isVisible()))
+    await page.getByText("Manual score entry", { exact: true }).click();
   await teamSearch.fill("Team 2");
   await page.getByRole("button", { name: /^Team 2/ }).click();
   assert.equal(
@@ -295,6 +299,7 @@ try {
   await page
     .getByRole("button", { name: "Randomise first-round groups" })
     .click();
+  await page.reload();
   await page
     .getByText("2 registered · 0 unassigned", { exact: true })
     .waitFor();
@@ -311,6 +316,7 @@ try {
   );
   await page.getByRole("button", { name: "Publish roadmap" }).click();
   await page.getByRole("link", { name: "Open group results" }).first().click();
+  await page.getByText("Manual score entry", { exact: true }).click();
   await teamSearch.fill("Alpha");
   await page.getByRole("button", { name: /^Alpha/ }).click();
   await page.getByLabel("Placement", { exact: true }).selectOption("1");

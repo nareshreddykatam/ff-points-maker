@@ -34,6 +34,14 @@ Phase 1 is approved. Phases 2–9 are authorised to proceed continuously. See [R
 
 ## Implementation checklist
 
+### V3 checklist
+
+- [x] Add permanent team and player registration, membership history, snapshots, and CSV/XLSX import.
+- [x] Add browser OCR, match review, deduplication and revision audit.
+- [x] Verify the mobile recognition workflow on a synthetic image, including a duplicate upload and reviewed publication.
+- [ ] Complete verification on organiser-provided Free Fire and Free Fire MAX screenshots and measure IGN, kill and placement accuracy.
+- [ ] Complete native PNG file-save acceptance on Android and iOS.
+
 ### V2 checklist
 
 - [x] Audit workspace routes and capture template runtime evidence. The reported React error was not reproduced.

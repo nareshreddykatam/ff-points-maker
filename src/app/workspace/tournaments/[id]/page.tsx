@@ -1,3 +1,4 @@
+import { BooyahLeaderboard } from "@/components/booyah-leaderboard";
 import { PlayerLeaderboard } from "@/components/player-leaderboard";
 import { Standings } from "@/components/standings";
 import Link from "next/link";
@@ -615,6 +616,7 @@ export default async function Tournament({
           </Link>
         )}
       </section>
+      <BooyahLeaderboard rows={overall.data ?? []} />
     </div>
   );
 }

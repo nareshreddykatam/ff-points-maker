@@ -36,6 +36,10 @@ FF Points Maker is the working name for a responsive desktop and mobile Free Fir
 4. Placement points descending.
 5. Team name alphabetically A–Z.
 
+## V3 update on 2026-11-27
+
+V3 uses permanent registration and screenshot recognition as the primary workflow. Missing or uncertain fields stay in review. An organiser submits recognised results after review. Existing tournament approval and qualification rules still apply.
+
 Tournament approvals require a complete match roster. Staff cannot approve their own submissions. The personal event owner or organisation owner can approve their own when operating alone. Approved corrections after finalisation require an explicit reason and preserve the advancement snapshot and existing slots.
 
 ## Open business decisions

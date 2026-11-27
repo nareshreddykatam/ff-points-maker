@@ -4,6 +4,12 @@ The local application uses the linked Supabase Cloud development project.
 
 ## Application
 
+### Screenshot recognition
+
+Open **Team rosters** to register or import teams. Use the match's roster controls to add a registered team or link an existing event team. Choose the match, upload screenshots, and confirm the detected teams, kills and placements. Tournament submissions still follow the existing approval step. Open **Manual score entry** when the image does not show enough information to score the match.
+
+The roster import accepts CSV and XLSX with **Team** and **IGN** headers. **Tag**, **UID**, **Substitute**, and semicolon-separated **Aliases** are optional. Keep long UIDs as text in Excel. Use **Transfer a registered player** to move a player without losing membership history.
+
 ### Local demo
 
 The V2 dashboard starts at [127.0.0.1:3002](http://127.0.0.1:3002). The More menu on mobile contains the owner and staff switch. Open [the separate local admin entry](http://127.0.0.1:3002/admin/demo) to use the admin demo identity. Admin sessions do not replace the workspace session.

@@ -1,5 +1,11 @@
 # Operational access
 
+## Screenshot evidence
+
+Roster identities, UIDs, OCR attempts and reviewer corrections are scoped to the actor's workspace or event. Screenshot bytes stay in private Storage. The browser downloads the OCR engine assets from the app. Recognition does not send screenshots to a third-party OCR API.
+
+Supabase flags authenticated-callable security-definer RPCs. V3 follows the existing scoped RPC boundary for mutations that span tables. The database checks the actor and scope before mutating data. Anonymous access and cross-workspace denial are verified separately. [Supabase advisor guidance](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+
 ## Local demo boundary
 
 The local launcher requires explicit opt-in, Next.js development mode and the numeric loopback host. Requests use genuine Supabase sessions belonging to three synthetic identities. Demo passwords remain server-side. The role switch accepts same-origin POST requests and sets an HttpOnly role preference. Production rejects demo sessions and disables the switch.

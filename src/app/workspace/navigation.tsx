@@ -23,6 +23,7 @@ const primary = [
   { label: "Templates", path: "/templates", Icon: Images },
 ];
 const extra = [
+  { label: "Team rosters", path: "/rosters", Icon: Building2 },
   { label: "Organisations", path: "/organisations", Icon: Building2 },
   { label: "Event History", path: "/history", Icon: History },
   { label: "Settings", path: "/settings", Icon: Settings2 },

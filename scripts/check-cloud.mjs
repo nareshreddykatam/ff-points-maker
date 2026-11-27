@@ -52,6 +52,13 @@ for (const relation of [
   "team_player_memberships",
   "match_lineups",
   "match_screenshot_latest",
+  "registered_teams",
+  "registered_players",
+  "registered_memberships",
+  "event_roster_snapshot",
+  "screenshot_recognition",
+  "recognition_reviews",
+  "recognition_attempt_history",
 ]) {
   test(`cloud Data API denies anonymous reads of ${relation}`, async () => {
     const { data, error, status } = await client
