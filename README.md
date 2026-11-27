@@ -81,3 +81,9 @@ psql -X -W -v ON_ERROR_STOP=1 "host=<session-pooler-host> port=5432 dbname=postg
 ```
 
 The suites use synthetic users and transaction rollback. Assertion failures raise a SQL error. Local Supabase boot, reset and container-specific checks are outside this workflow. See [TESTING.md](TESTING.md) for all suites and [SECURITY.md](SECURITY.md) for administrator provisioning.
+
+### Local recognition benchmark
+
+Start the loopback demo. Run `node scripts/benchmark-recognition.mjs path-to-private-manifest.json`. Pass a previous report as the second argument to list fields that regressed. Keep real captures, aliases and ground truth outside Git.
+
+The manifest has a loopback scrim `url`, an optional report `output` path, and a `datasets` array. Each dataset has an `id`, `lobby` and `result` file lists, optional `slots` and `manualCorrections`, and a list of `fields`. Files can be absolute or relative to the manifest. Each field has a stable `id`, a `kind` and a verified `expected` value. Use `null` for an unannotated field. Supported kinds are `slot`, `lobbyName`, `placement`, `resultName`, `kills` and `pair`. Use `number` for the slot or placement and `position` for the 1-based player position. `capture` selects a 1-based result image, and `captures` provides two 1-based image indexes for a pair comparison. Pair ground truth is Boolean. Manual corrections are reported separately. The runner reads browser evidence without assigning screenshot groups to matches or saving results.

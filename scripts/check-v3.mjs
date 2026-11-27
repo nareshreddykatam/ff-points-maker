@@ -86,6 +86,21 @@ try {
       .evaluateAll((inputs) => inputs.map((input) => input.value)),
     ["7", "2"],
   );
+  await panel.getByRole("spinbutton").last().fill("");
+  await panel.getByRole("button", { name: "Save review draft" }).click();
+  await page
+    .getByText("Review draft saved. Incomplete fields remain unpublished.")
+    .waitFor();
+  await page.reload();
+  await panel.waitFor();
+  assert.equal(await panel.getByRole("spinbutton").last().inputValue(), "");
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Publish match", exact: true })
+      .isDisabled(),
+    true,
+  );
+  await panel.getByRole("spinbutton").last().fill("2");
   await panel
     .getByLabel("I checked this team and its result against the screenshot")
     .check();

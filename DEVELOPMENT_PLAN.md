@@ -113,3 +113,11 @@ Scrim creation accepts pasted numbered or unnumbered team lists and previews edi
 - [x] Add a common result-revision gate for matches with recognition evidence and verify the direct-RPC denial in development.
 - [ ] Review the remaining six team rosters, rank 11 across images 2–12, rank 8 in image 8, and all unverified player and kill fields before finalising six match drafts.
 - [ ] Complete optional second-person approval and field-level auditing, confirm match-number assignments, and verify published standings, leaderboards and posters against independently checked results.
+
+### Consolidated review and functional acceptance
+
+- [x] Show crops and candidate spellings together in the lobby review. Paste a complete lineup and save checked rosters from the same screen.
+- [x] Preserve unresolved edits as review drafts and verify blank eliminations survive refresh before human confirmation and submission.
+- [x] Exercise the manifest-driven benchmark on the existing 15 captures. Retain the 12 detected slots and the six correct pair suggestions.
+- [ ] Confirm the remaining rosters in slots 4, 5, 6, 9, 10 and 12. Resolve and enter visible missing rank and player fields. The screenshots establish pairs but do not establish chronological match numbers.
+- [ ] Finish competitive second-person approval and field-level verification beyond recognition-backed submissions. Independently verify and publish six complete matches in the acceptance scrim.

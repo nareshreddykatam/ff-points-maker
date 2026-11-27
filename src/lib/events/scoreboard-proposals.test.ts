@@ -63,3 +63,18 @@ test("mixed identities do not produce a team, and duplicate evidence does not ad
     [0, null],
   );
 });
+
+test("different confirmed spellings can identify one roster member while kills stay disputed", () => {
+  const aliases = roster.map((player) =>
+    player.id === "a2"
+      ? { ...player, aliases: ["StarFrost!", "Star Frost"] }
+      : player,
+  );
+  const proposal = proposeScoreboard(
+    [read("StarFrost!", "7"), read("Star Frost", "8")],
+    aliases,
+  ).teams[0];
+  assert.equal(proposal.players[1].player.id, "a2");
+  assert.equal(proposal.players[1].kills, null);
+  assert.equal(proposal.players[1].uncertain, true);
+});

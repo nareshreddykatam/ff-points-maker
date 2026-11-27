@@ -13,13 +13,25 @@ export function proposeScoreboard(
   roster: Candidate[],
 ) {
   const names = new Map<string, Candidate[]>();
+  const exact = new Map<string, Candidate[]>();
   for (const player of roster) {
+    for (const name of new Set(
+      [player.ign, ...(player.aliases ?? [])].map((value) =>
+        value.trim().normalize("NFC"),
+      ),
+    )) {
+      exact.set(name, [...(exact.get(name) ?? []), player]);
+    }
     for (const name of new Set(
       [player.ign, ...(player.aliases ?? [])].map(normalizeIgn).filter(Boolean),
     )) {
       names.set(name, [...(names.get(name) ?? []), player]);
     }
   }
+  const lookup = (value: string) =>
+    exact.get(value.trim().normalize("NFC")) ??
+    names.get(normalizeIgn(value)) ??
+    [];
   const potential: Proposal[] = [];
   const unmatched: string[] = [];
   for (const group of mergeScreenGroups(
@@ -30,21 +42,32 @@ export function proposeScoreboard(
     const issues = new Set<string>();
     const anchors = new Set(
       group.players.flatMap(({ name }) => {
-        const exact = name.value
-          ? names.get(normalizeIgn(name.value.text))
-          : undefined;
+        const exact = name.value ? lookup(name.value.text) : undefined;
         return exact?.length === 1 ? [exact[0].teamId] : [];
       }),
     );
     const anchor = anchors.size === 1 ? [...anchors][0] : null;
     for (const row of group.players) {
-      const value = row.name.value;
+      const variants = row.name.candidates.map((candidate) =>
+        lookup(candidate.text),
+      );
+      const sameIdentity =
+        variants.length > 1 &&
+        variants[0].length === 1 &&
+        variants.every(
+          (matches) =>
+            matches.length === 1 && matches[0].id === variants[0][0].id,
+        );
+      const value =
+        row.name.value ?? (sameIdentity ? row.name.candidates[0] : undefined);
       if (!value) {
         if (row.name.status === "conflicting" || row.kills.status !== "missing")
           issues.add("A player row needs identity verification.");
         continue;
       }
-      let matches = names.get(normalizeIgn(value.text)) ?? [];
+      let matches = lookup(value.text);
+      if (sameIdentity)
+        issues.add("Confirm alternate transcriptions of a roster name.");
       const candidateText = ocrForm(value.text);
       let fuzzy = false;
       if (matches.length === 0 && anchor && candidateText.length >= 6) {
@@ -92,7 +115,7 @@ export function proposeScoreboard(
         kills,
         confidence: value.confidence,
         region: { x0: x, y0: y, x1: x + w, y1: y + h },
-        uncertain: fuzzy || kills === null,
+        uncertain: sameIdentity || fuzzy || kills === null,
       });
     }
     const teams = new Set(detected.map(({ player }) => player.teamId));

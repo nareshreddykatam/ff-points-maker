@@ -6,6 +6,7 @@ export type Extraction = {
   words: Word[];
   scoreboard?: import("./layout-evidence.ts").ScreenRead;
   scoreboardBatch?: string;
+  reviewDraft?: unknown;
 };
 export type Candidate = {
   id: string;

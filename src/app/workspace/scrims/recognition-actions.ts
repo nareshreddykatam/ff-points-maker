@@ -143,3 +143,17 @@ export async function approveRecognized(
       }
     : { version: Number(data) };
 }
+
+export async function saveRecognitionReviewDraft(
+  job: string,
+  edits: unknown[],
+) {
+  if (!uuidPattern.test(job) || !Array.isArray(edits) || edits.length > 12)
+    return { error: "Check the review draft." };
+  const { client } = await requireSession();
+  const { error } = await client.rpc("save_recognition_review_draft", {
+    target: job,
+    edits,
+  });
+  return error ? { error: "Could not save this review draft." } : {};
+}

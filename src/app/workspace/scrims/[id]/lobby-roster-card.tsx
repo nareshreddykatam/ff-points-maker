@@ -16,17 +16,21 @@ export function LobbyRosterCard({
   group,
   candidates,
   alternatives,
+  crops,
 }: {
   slot: LobbySlot;
   group: string;
   candidates: string[];
   alternatives: string[][];
+  crops: (string | undefined)[];
 }) {
   const router = useRouter();
   const [status, setStatus] = useState("");
+  const [paste, setPaste] = useState("");
   const [busy, setBusy] = useState(false);
   return (
     <form
+      data-lobby-roster
       className="grid gap-2 rounded border border-slate-800 p-3"
       action={async (form) => {
         const names = Array.from({ length: 6 }, (_, i) =>
@@ -61,10 +65,54 @@ export function LobbyRosterCard({
               No readable lobby names for this slot.
             </p>
           )}
+          <label>
+            Paste player names, one per line
+            <textarea
+              rows={3}
+              value={paste}
+              onChange={(event) => setPaste(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="secondary justify-self-start"
+            onClick={(event) => {
+              const names = paste
+                .split(/\r?\n/)
+                .map((name) => name.trim())
+                .filter(Boolean);
+              if (
+                names.length < 4 ||
+                names.length > 6 ||
+                names.some((name) => name.length > 80)
+              ) {
+                setStatus(
+                  "Paste four starters and up to two substitutes, one per line.",
+                );
+                return;
+              }
+              const form = event.currentTarget.form;
+              names.forEach((name, index) => {
+                const field = form?.elements.namedItem("player-" + index);
+                if (field instanceof HTMLInputElement) field.value = name;
+              });
+              setStatus("Review pasted names before confirming.");
+            }}
+          >
+            Fill roster from paste
+          </button>
           <div className="grid grid-cols-2 gap-2">
             {Array.from({ length: 6 }, (_, i) => (
               <label key={i}>
                 {i < 4 ? "Player " + (i + 1) : "Substitute " + (i - 3)}
+                {crops[i] && (
+                  // eslint-disable-next-line @next/next/no-img-element -- local screenshot crop
+                  <img
+                    src={crops[i]}
+                    alt={"Source crop for player " + (i + 1)}
+                    className="my-1 max-w-full rounded"
+                  />
+                )}
                 <input
                   name={"player-" + i}
                   aria-label={
@@ -94,8 +142,8 @@ export function LobbyRosterCard({
             ))}
           </div>
           <label className="flex items-center gap-2">
-            <input type="checkbox" required />I checked this slot and these
-            names against the lobby.
+            <input type="checkbox" name="reviewed" required />I checked this
+            slot and these names against the lobby.
           </label>
           <button className="action justify-self-start" disabled={busy}>
             Confirm roster

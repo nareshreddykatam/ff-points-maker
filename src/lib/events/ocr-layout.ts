@@ -235,7 +235,7 @@ export async function readFreeFireScreen(
   ) {
     const [x, y, w, h] = region.box;
     const crop = document.createElement("canvas");
-    crop.height = variant === "contrast" ? 56 : 72;
+    crop.height = 56;
     crop.width = Math.round(
       (crop.height * w * image.width) / (h * image.height),
     );
@@ -332,8 +332,7 @@ export async function readFreeFireScreen(
       bottom - top + 1,
     );
     await worker.setParameters({
-      tessedit_pageseg_mode:
-        variant === "contrast" ? PSM.SINGLE_LINE : PSM.RAW_LINE,
+      tessedit_pageseg_mode: PSM.SINGLE_LINE,
     });
     const { data } = await worker.recognize(
       line,

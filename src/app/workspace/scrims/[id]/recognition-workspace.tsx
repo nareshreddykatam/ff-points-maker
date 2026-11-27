@@ -18,6 +18,7 @@ import type { MatchEntry } from "@/lib/events/player-entry";
 import {
   approveRecognized,
   recordRecognition,
+  saveRecognitionReviewDraft,
   uploadRecognition,
 } from "../recognition-actions";
 import { addRosterToGroup, linkRoster } from "../../rosters/actions";
@@ -63,6 +64,70 @@ function jobReview(job: OCRJob, jobs: OCRJob[], roster: Candidate[]) {
     roster,
   );
 }
+function restoreReviews(job: OCRJob, p: Props): Review[] {
+  const saved = job.extraction?.reviewDraft;
+  if (!Array.isArray(saved))
+    return (jobReview(job, p.jobs, p.roster)?.teams ?? []).map((team) => ({
+      ...team,
+      job: job.id,
+      confirmed: false,
+    }));
+  return saved.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const team = p.eventTeams.find((team) => team.id === row.teamId);
+    if (!team) return [];
+    const automated = jobReview(job, p.jobs, p.roster)?.teams.find(
+      (item) => item.teamId === team.id,
+    );
+    const players = (Array.isArray(row.players) ? row.players : [])
+      .slice(0, 6)
+      .flatMap((raw: unknown) => {
+        if (!raw || typeof raw !== "object") return [];
+        const entry = raw as { id?: unknown; kills?: unknown };
+        const player = p.roster.find(
+          (item) => item.id === entry.id && item.teamId === team.id,
+        );
+        if (!player) return [];
+        const found = automated?.players.find(
+          (item) => item.player.id === player.id,
+        );
+        return [
+          {
+            player,
+            kills:
+              typeof entry.kills === "number" &&
+              Number.isSafeInteger(entry.kills) &&
+              entry.kills >= 0
+                ? entry.kills
+                : null,
+            raw: found?.raw ?? "",
+            confidence: found?.confidence ?? 0,
+            region: found?.region ?? emptyRegion,
+            uncertain: true,
+          },
+        ];
+      });
+    return [
+      {
+        job: job.id,
+        teamId: team.id,
+        teamName: team.name,
+        players,
+        placement:
+          Number.isInteger(row.placement) &&
+          row.placement >= 1 &&
+          row.placement <= 12
+            ? row.placement
+            : null,
+        confidence: automated?.confidence ?? 0,
+        issues: automated?.issues ?? [],
+        confirmed: false,
+        verificationNote:
+          typeof row.note === "string" ? row.note.slice(0, 500) : undefined,
+      },
+    ];
+  });
+}
 const emptyRegion = { x0: 0, x1: 0, y0: 0, y1: 0 };
 
 export function RecognitionWorkspace(p: Props) {
@@ -79,13 +144,7 @@ export function RecognitionWorkspace(p: Props) {
     [jobs, p.roster],
   );
   const [reviews, setReviews] = useState<Review[]>(() =>
-    p.jobs.flatMap((job) =>
-      (jobReview(job, p.jobs, p.roster)?.teams ?? []).map((team) => ({
-        ...team,
-        job: job.id,
-        confirmed: false,
-      })),
-    ),
+    p.jobs.flatMap((job) => restoreReviews(job, p)),
   );
   const [status, setStatus] = useState("");
   const [scoreboardMode, setScoreboardMode] = useState(false);
@@ -110,6 +169,42 @@ export function RecognitionWorkspace(p: Props) {
   reviews.forEach((review) =>
     counts.set(review.teamId, (counts.get(review.teamId) ?? 0) + 1),
   );
+  async function saveWork(job: string) {
+    if (!start()) return;
+    const edits = reviews
+      .filter((item) => item.job === job)
+      .map((item) => ({
+        teamId: item.teamId,
+        placement: item.placement,
+        note: item.verificationNote,
+        players: item.players.map((player) => ({
+          id: player.player.id,
+          kills: player.kills,
+        })),
+      }));
+    try {
+      const result = await saveRecognitionReviewDraft(job, edits);
+      if (!result.error)
+        setJobs((items) =>
+          items.map((item) =>
+            item.id === job && item.extraction
+              ? {
+                  ...item,
+                  extraction: { ...item.extraction, reviewDraft: edits },
+                }
+              : item,
+          ),
+        );
+      setStatus(
+        result.error ??
+          "Review draft saved. Incomplete fields remain unpublished.",
+      );
+    } catch {
+      setStatus("Could not save this review draft.");
+    } finally {
+      finish();
+    }
+  }
   function amend(job: string, team: string, fn: (item: Review) => Review) {
     setReviews((list) =>
       list.map((item) =>
@@ -147,6 +242,8 @@ export function RecognitionWorkspace(p: Props) {
       setStatus("Recognition failed. Retry this image or use manual entry.");
       return;
     }
+    if (Array.isArray(job.extraction?.reviewDraft))
+      extraction.reviewDraft = job.extraction.reviewDraft;
     const result = reviewExtraction(extraction, p.roster);
     const history = await recordRecognition(
       job.id,
@@ -163,14 +260,16 @@ export function RecognitionWorkspace(p: Props) {
         item.id === job.id ? { ...item, extraction, failed: false } : item,
       ),
     );
-    setReviews((list) => [
-      ...list.filter((item) => item.job !== job.id),
-      ...result.teams.map((team) => ({
-        ...team,
-        job: job.id,
-        confirmed: false,
-      })),
-    ]);
+    if (!Array.isArray(extraction.reviewDraft)) {
+      setReviews((list) => [
+        ...list.filter((item) => item.job !== job.id),
+        ...result.teams.map((team) => ({
+          ...team,
+          job: job.id,
+          confirmed: false,
+        })),
+      ]);
+    }
     setStatus(
       result.teams.length
         ? "Review detected results before saving."
@@ -493,6 +592,16 @@ export function RecognitionWorkspace(p: Props) {
                 onClick={() => void retry(job)}
               >
                 Retry recognition
+              </button>
+            )}
+            {job.extraction && proposals.length > 0 && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => void saveWork(job.id)}
+              >
+                Save review draft
               </button>
             )}
             {!!detected?.unmatched.length && (

@@ -110,3 +110,13 @@ The organiser confirmed players 3 and 4 for slot 3 and player 4 for slot 11. Tho
 The development database now rejects unaudited submission on any match that already has recognition evidence. Hosted pgTAP forces the deferred check for a direct player-match RPC and the proper audited RPC. Field-level verification outside recognitions and optional second-person approval remain incomplete. No real match was published.
 
 Checks passed for 19 unit tests, all 14 hosted pgTAP suites, 32 hosted Data API checks, lint, formatting, the production build and the V2 and V3 browser suites. Chromium received the PNG attachment. Native file saving remained unverified.
+
+## Functional acceptance continuation
+
+Restored the earlier lobby name scale and segmentation after the previous variant experiment reduced coverage. Source crops and candidate spellings are displayed in the same roster review. A local run using the new manifest runner detected 12 of 12 slots, correctly classified all 66 screenshot combinations, and read 60 of 72 right-panel rank labels. The six true pairs were suggested without false suggestions. The twelve omitted labels remain visible in their source crops, including rank 11 in images 2–12 and rank 8 in image 8. Visibility of the label does not imply visibility of every player row in that group.
+
+The private manifest includes 13 historical manual fills as individual regression fields. Twelve remain conflicting and one remains missing in automatic OCR. Those outcomes are separate from the completed manual roster corrections. This run does not independently measure complete name transcription, match identity or full match coverage.
+
+Reviewed aliases can map competing OCR strings to the same unique registered identity. Disputed eliminations remain blank and the identity requires review. Partial review edits are saved to a source's versioned recognition history. A real browser regression showed an incomplete draft retaining a blank kill on reload and requiring review before a verified synthetic match became eligible for publication.
+
+The real acceptance scrim still has six linked rosters. No new real result was published. The remaining slots need confirmed names in a consolidated review, and the incomplete right-panel placements, identities and eliminations need source verification before six complete results can be submitted.

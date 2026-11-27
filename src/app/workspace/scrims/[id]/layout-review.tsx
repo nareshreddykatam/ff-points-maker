@@ -2,7 +2,7 @@
 
 import { LobbyRosterCard, type LobbySlot } from "./lobby-roster-card";
 import type { NameDiagnostic } from "@/lib/events/ocr-layout";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   compareResults,
   compareEliminationShapes,
@@ -21,6 +21,7 @@ export function LayoutReview({
   confirmPair?: (files: File[]) => Promise<void>;
   lobby?: { group: string; slots: LobbySlot[] };
 }) {
+  const rosterForms = useRef<HTMLDivElement>(null);
   const [batchVersion, setBatchVersion] = useState(0);
   const [sources, setSources] = useState<File[]>([]);
   const [reads, setReads] = useState<ScreenRead[]>([]);
@@ -62,7 +63,7 @@ export function LayoutReview({
               setStatus(
                 `${index + 1}/${Math.min(files.length, 20)} · ${message}`,
               ),
-            collectDiagnostics
+            kind === "lobby"
               ? (entry) => audit.push({ ...entry, capture: index + 1 })
               : undefined,
           ),
@@ -97,7 +98,7 @@ export function LayoutReview({
           Collect private name crop diagnostics
         </label>
       )}
-      {diagnostics.length > 0 && (
+      {collectDiagnostics && diagnostics.length > 0 && (
         <button
           type="button"
           className="secondary mt-3"
@@ -135,6 +136,24 @@ export function LayoutReview({
       <p role="status" className="text-sm text-slate-300">
         {status}
       </p>
+      {reads.length > 0 && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            const url = URL.createObjectURL(
+              new Blob([JSON.stringify(reads)], { type: "application/json" }),
+            );
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "ff-recognition-evidence.json";
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+          }}
+        >
+          Export recognition evidence
+        </button>
+      )}
       {pairs.map((pair) => (
         <p
           key={pair.first + "-" + pair.second}
@@ -163,26 +182,58 @@ export function LayoutReview({
         </p>
       ))}
       {lobby &&
-        (reads.length > 0 || lobby.slots.some((slot) => slot.linked)) &&
-        lobby.slots.map((slot) => (
-          <LobbyRosterCard
-            key={slot.id + "-" + batchVersion}
-            group={lobby.group}
-            slot={slot}
-            candidates={
-              groups
-                .find((g) => g.number === slot.number)
-                ?.players.map((p) => p.name.value?.text ?? "") ?? []
-            }
-            alternatives={
-              groups
-                .find((g) => g.number === slot.number)
-                ?.players.map((p) =>
-                  p.name.candidates.map((name) => name.text),
-                ) ?? []
-            }
-          />
-        ))}
+        (reads.length > 0 || lobby.slots.some((slot) => slot.linked)) && (
+          <div ref={rosterForms} className="grid gap-3">
+            <div className="sticky top-0 z-10 bg-slate-950 p-2">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  const selected =
+                    rosterForms.current?.querySelectorAll<HTMLInputElement>(
+                      'form[data-lobby-roster] input[name="reviewed"]:checked',
+                    );
+                  if (!selected?.length) {
+                    setStatus(
+                      "Check each roster you have reviewed before saving.",
+                    );
+                    return;
+                  }
+                  selected.forEach((check) => check.form?.requestSubmit());
+                }}
+              >
+                Save checked rosters
+              </button>
+            </div>
+            {lobby.slots.map((slot) => (
+              <LobbyRosterCard
+                key={slot.id + "-" + batchVersion}
+                group={lobby.group}
+                slot={slot}
+                candidates={
+                  groups
+                    .find((g) => g.number === slot.number)
+                    ?.players.map((p) => p.name.value?.text ?? "") ?? []
+                }
+                crops={Array.from(
+                  { length: 4 },
+                  (_, i) =>
+                    diagnostics.find(
+                      (entry) =>
+                        entry.slot === slot.number && entry.position === i + 1,
+                    )?.original,
+                )}
+                alternatives={
+                  groups
+                    .find((g) => g.number === slot.number)
+                    ?.players.map((p) =>
+                      p.name.candidates.map((name) => name.text),
+                    ) ?? []
+                }
+              />
+            ))}
+          </div>
+        )}
       {groups.map(({ number, players }) => (
         <details
           className="mt-2 rounded border border-slate-800 p-2"
