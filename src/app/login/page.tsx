@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { allowsLocalDemo } from "@/lib/auth/demo";
 
 const notices: Record<string, string> = {
+  beta: "This account has not been invited to the private beta.",
   "sign-in": "Sign in to open your workspace.",
   provider:
     "Google sign-in is unavailable. Try again after the provider is configured.",
@@ -30,7 +31,7 @@ export default async function Login({
     <main className="grid min-h-dvh place-items-center px-6 py-16">
       <section className="w-full max-w-md border-t-2 border-lime-300 bg-zinc-900 p-8 sm:p-12">
         <p className="mb-4 font-mono text-xs tracking-widest text-lime-300 uppercase">
-          Tournament operations
+          Private beta · Tournament operations
         </p>
         <h1 className="text-5xl font-black tracking-tight">FF Points Maker</h1>
         <p className="mt-4 text-zinc-300">

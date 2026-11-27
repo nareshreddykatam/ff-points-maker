@@ -20,6 +20,13 @@ export async function requireSession() {
   const isDemoIdentity = data.claims.app_metadata?.ff_local_demo === true;
   if (isDemoIdentity && (!local || !isDemoRole(role)))
     redirect("/login?notice=sign-in");
+  if (process.env.NODE_ENV === "production") {
+    const ids = (process.env.FF_BETA_USER_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (!ids.includes(userId)) redirect("/login?notice=beta");
+  }
   return {
     client,
     userId,

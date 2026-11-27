@@ -1,11 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { deploymentOrigin } from "@/lib/auth/deployment-origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function signIn() {
   const client = await createSupabaseServerClient(true);
-  const origin = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+  const origin = deploymentOrigin();
   const { data, error } = await client.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: new URL("/auth/callback", origin).href },
