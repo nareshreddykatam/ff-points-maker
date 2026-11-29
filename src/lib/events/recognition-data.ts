@@ -39,7 +39,7 @@ export async function loadRecognition(
         .eq("event_id", event),
       client
         .from("event_roster_snapshot")
-        .select("team_id,player_id,ign,uid,aliases,team_tag,slot")
+        .select("team_id,player_id,ign,uid,aliases,team_tag,slot,substitute")
         .eq("event_id", event),
     ]);
   const groupTeams = new Set((slots.data ?? []).map((row) => row.team_id));
@@ -59,6 +59,7 @@ export async function loadRecognition(
             aliases: row.aliases,
             tag: row.team_tag,
             slot: row.slot,
+            substitute: row.substitute,
           },
         ]
       : [];

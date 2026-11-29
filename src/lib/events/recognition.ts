@@ -18,12 +18,14 @@ export type Candidate = {
   aliases?: string[];
   tag?: string | null;
   slot: number;
+  substitute?: boolean;
 };
 export type Detection = {
   player: Candidate;
   raw: string;
   kills: number | null;
   confidence: number;
+  killConfidence?: number;
   region: Region;
   killRegion?: Region;
   nameSource?: number;

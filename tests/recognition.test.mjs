@@ -5,6 +5,14 @@ import {
   recognizeRoster,
 } from "../src/lib/events/recognition.ts";
 import { suggestPlayerIdentities } from "../src/lib/events/player-identity.ts";
+import { resolveRegisteredIdentities } from "../src/lib/events/player-identity.ts";
+import {
+  changeMatchLineup,
+  initialMatchLineups,
+  restoreMatchLineups,
+  validMatchLineup,
+} from "../src/lib/events/match-lineup.ts";
+import { isRecognitionReviewDraft } from "../src/lib/events/review-draft.ts";
 import { importRosterRows, parseCsv } from "../src/lib/events/roster-import.ts";
 
 const roster = [
@@ -125,4 +133,106 @@ test("duplicate registered names remain ambiguous and team filters constrain sug
     ["other"],
   );
   assert.deepEqual(suggestPlayerIdentities("???", roster), []);
+});
+
+test("global identity assignment uses all roster evidence and leaves repeated names unresolved", () => {
+  const globalRoster = [
+    {
+      id: "a",
+      teamId: "red",
+      teamName: "Red",
+      ign: "Ace",
+      aliases: ["Buddy"],
+      slot: 1,
+    },
+    {
+      id: "b",
+      teamId: "red",
+      teamName: "Red",
+      ign: "Buddy",
+      aliases: ["Ace"],
+      slot: 2,
+    },
+  ];
+  const resolved = resolveRegisteredIdentities(
+    [
+      { key: "ace", text: "Ace", teamId: "red" },
+      { key: "buddy", text: "Buddy", teamId: "red" },
+    ],
+    globalRoster,
+  );
+  assert.equal(resolved.get("ace")?.id, "a");
+  assert.equal(resolved.get("buddy")?.id, "b");
+  assert.deepEqual(
+    [
+      ...resolveRegisteredIdentities(
+        [
+          { key: "first", text: "Ace" },
+          { key: "second", text: "Ace" },
+        ],
+        [globalRoster[0], { ...globalRoster[0], id: "duplicate" }],
+      ),
+    ],
+    [],
+  );
+});
+
+test("match lineups default to four starters, restore a match-specific substitute, and cap at four", () => {
+  const matchRoster = Array.from({ length: 6 }, (_, index) => ({
+    id: `p${index + 1}`,
+    teamId: "t",
+    teamName: "Team",
+    ign: `P${index + 1}`,
+    slot: index + 1,
+    substitute: index >= 4,
+  }));
+  const initial = initialMatchLineups([{ id: "t" }], matchRoster);
+  assert.deepEqual(initial.t, ["p1", "p2", "p3", "p4"]);
+  const restored = restoreMatchLineups([{ id: "t" }], matchRoster, null, [
+    { team_id: "t", player_id: "p1", slot: 1 },
+    { team_id: "t", player_id: "p2", slot: 2 },
+    { team_id: "t", player_id: "p3", slot: 3 },
+    { team_id: "t", player_id: "p5", slot: 5 },
+  ]);
+  assert.deepEqual(restored.t, ["p1", "p2", "p3", "p5"]);
+  assert.equal(validMatchLineup(restored, "t"), true);
+  assert.deepEqual(
+    changeMatchLineup(restored, "t", "p4", true, matchRoster),
+    null,
+  );
+  const swapped = changeMatchLineup(restored, "t", "p2", false, matchRoster);
+  assert.ok(swapped);
+  const withSub = changeMatchLineup(swapped, "t", "p6", true, matchRoster);
+  assert.deepEqual(withSub?.t, ["p1", "p3", "p5", "p6"]);
+  assert.deepEqual(
+    restoreMatchLineups([{ id: "t" }], matchRoster, { t: ["p1", "p1"] }).t,
+    ["p1", "p2", "p3", "p4"],
+  );
+});
+
+test("review transfer accepts incomplete drafts but rejects invalid IDs and kill values", () => {
+  const draft = [
+    {
+      teamId: "11111111-1111-4111-8111-111111111111",
+      placement: null,
+      players: [{ id: "22222222-2222-4222-8222-222222222222", kills: null }],
+    },
+  ];
+  assert.equal(isRecognitionReviewDraft(draft), true);
+  assert.equal(
+    isRecognitionReviewDraft([
+      { ...draft[0], players: [{ ...draft[0].players[0], kills: -1 }] },
+    ]),
+    false,
+  );
+  assert.equal(
+    isRecognitionReviewDraft([{ ...draft[0], teamId: "not-a-uuid" }]),
+    false,
+  );
+  assert.equal(
+    isRecognitionReviewDraft([
+      { ...draft[0], players: [{ ...draft[0].players[0], kills: 100 }] },
+    ]),
+    false,
+  );
 });

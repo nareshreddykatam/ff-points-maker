@@ -340,6 +340,11 @@ export default async function Scrim({
               points={rules.data.placement}
               multiplier={rules.data.kill_multiplier}
               {...recognition}
+              matchLineup={extras.lineup.map((player) => ({
+                team_id: player.team_id,
+                player_id: player.player_id,
+                slot: player.slot,
+              }))}
               previous={roster
                 .filter(
                   (row) =>

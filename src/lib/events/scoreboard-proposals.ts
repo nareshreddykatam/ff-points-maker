@@ -1,12 +1,14 @@
 import { mergeScreenGroups, type ScreenRead } from "./layout-evidence.ts";
 import {
   normalizeIgn,
-  ocrForm,
-  similarity,
   type Candidate,
   type Detection,
   type Proposal,
 } from "./recognition.ts";
+import {
+  resolveRegisteredIdentities,
+  suggestPlayerIdentities,
+} from "./player-identity.ts";
 
 export function proposeScoreboard(
   screen: ScreenRead | ScreenRead[],
@@ -15,18 +17,15 @@ export function proposeScoreboard(
   const names = new Map<string, Candidate[]>();
   const exact = new Map<string, Candidate[]>();
   for (const player of roster) {
-    for (const name of new Set(
-      [player.ign, ...(player.aliases ?? [])].map((value) =>
-        value.trim().normalize("NFC"),
-      ),
-    )) {
-      exact.set(name, [...(exact.get(name) ?? []), player]);
+    const playerNames = new Set([player.ign, ...(player.aliases ?? [])]);
+    for (const name of playerNames) {
+      const key = name.trim().normalize("NFC");
+      exact.set(key, [...(exact.get(key) ?? []), player]);
     }
     for (const name of new Set(
-      [player.ign, ...(player.aliases ?? [])].map(normalizeIgn).filter(Boolean),
-    )) {
+      [...playerNames].map(normalizeIgn).filter(Boolean),
+    ))
       names.set(name, [...(names.get(name) ?? []), player]);
-    }
   }
   const lookup = (value: string) =>
     exact.get(value.trim().normalize("NFC")) ??
@@ -34,21 +33,14 @@ export function proposeScoreboard(
     [];
   const potential: Proposal[] = [];
   const unmatched: string[] = [];
+
   for (const group of mergeScreenGroups(
     Array.isArray(screen) ? screen : [screen],
     "result",
   )) {
-    const detected: Detection[] = [];
     const issues = new Set<string>();
-    const anchors = new Set(
-      group.players.flatMap(({ name }) => {
-        const exact = name.value ? lookup(name.value.text) : undefined;
-        return exact?.length === 1 ? [exact[0].teamId] : [];
-      }),
-    );
-    const anchor = anchors.size === 1 ? [...anchors][0] : null;
-    for (const row of group.players) {
-      const variants = row.name.candidates.map((candidate) =>
+    const values = group.players.map(({ name }) => {
+      const variants = name.candidates.map((candidate) =>
         lookup(candidate.text),
       );
       const sameIdentity =
@@ -58,35 +50,60 @@ export function proposeScoreboard(
           (matches) =>
             matches.length === 1 && matches[0].id === variants[0][0].id,
         );
-      const value =
-        row.name.value ?? (sameIdentity ? row.name.candidates[0] : undefined);
+      return {
+        value: name.value ?? (sameIdentity ? name.candidates[0] : undefined),
+        sameIdentity,
+      };
+    });
+    const anchors = new Set(
+      values.flatMap(({ value }) => {
+        const matches = value ? lookup(value.text) : [];
+        return matches.length === 1 ? [matches[0].teamId] : [];
+      }),
+    );
+    const anchor = anchors.size === 1 ? [...anchors][0] : null;
+
+    // Assign the entire squad together so a repeated OCR name cannot silently
+    // be credited to two players, and a duplicated alias can be disambiguated
+    // only when the remaining roster evidence makes one assignment unique.
+    const resolved = resolveRegisteredIdentities(
+      values.flatMap(({ value }, index) =>
+        value && (anchor || lookup(value.text).length === 1)
+          ? [
+              {
+                key: String(index),
+                text: value.text,
+                teamId: anchor ?? undefined,
+              },
+            ]
+          : [],
+      ),
+      roster,
+    );
+    const detected: Detection[] = [];
+    for (const [index, row] of group.players.entries()) {
+      const { value, sameIdentity } = values[index];
       if (!value) {
         if (row.name.status === "conflicting" || row.kills.status !== "missing")
           issues.add("A player row needs identity verification.");
         continue;
       }
-      let matches = lookup(value.text);
       if (sameIdentity)
         issues.add("Confirm alternate transcriptions of a roster name.");
-      const candidateText = ocrForm(value.text);
+      let matches = resolved.has(String(index))
+        ? [resolved.get(String(index))!]
+        : [];
       let fuzzy = false;
-      if (matches.length === 0 && anchor && candidateText.length >= 6) {
-        const scored = roster
-          .map((player) => ({
-            player,
-            score: Math.max(
-              ...[player.ign, ...(player.aliases ?? [])].map((name) =>
-                similarity(candidateText, ocrForm(name)),
-              ),
-            ),
-          }))
-          .sort((a, b) => b.score - a.score);
-        const [best, runnerUp] = scored;
+      if (!matches.length && lookup(value.text).length === 0 && anchor) {
+        const [best, runnerUp] = suggestPlayerIdentities(value.text, roster, {
+          teamId: anchor,
+          limit: 2,
+        });
         if (
-          best &&
-          best.player.teamId === anchor &&
+          best?.evidence === "ocr-similar" &&
           best.score >= 0.82 &&
-          best.score - (runnerUp?.score ?? 0) >= 0.11
+          best.margin >= 0.11 &&
+          (!runnerUp || runnerUp.score < 0.82)
         ) {
           matches = [best.player];
           fuzzy = true;
@@ -98,7 +115,7 @@ export function proposeScoreboard(
         detected.some(({ player }) => player.id === matches[0].id)
       ) {
         issues.add(
-          "Verify unmatched or repeated player names against the original screenshot.",
+          "Verify unmatched, ambiguous or repeated player names against the screenshot.",
         );
         unmatched.push(value.text);
         continue;
@@ -116,6 +133,7 @@ export function proposeScoreboard(
         raw: value.text,
         kills,
         confidence: value.confidence,
+        killConfidence: row.kills.value?.confidence,
         region: { x0: x, y0: y, x1: x + w, y1: y + h },
         nameSource: value.sourceIndex,
         killSource: killEvidence?.sourceIndex,
@@ -147,6 +165,7 @@ export function proposeScoreboard(
       issues: [...issues],
     });
   }
+
   const teams = potential.filter((team) => {
     const duplicate = potential.some(
       (other) => other !== team && other.teamId === team.teamId,

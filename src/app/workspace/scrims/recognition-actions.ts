@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
 import type { MatchEntry } from "@/lib/events/player-entry";
 import type { Extraction } from "@/lib/events/recognition";
+import { isRecognitionReviewDraft } from "@/lib/events/review-draft";
 
 export async function uploadRecognition(
   event: string,
@@ -156,7 +157,7 @@ export async function saveRecognitionReviewDraft(
   job: string,
   edits: unknown[],
 ) {
-  if (!uuidPattern.test(job) || !Array.isArray(edits) || edits.length > 12)
+  if (!uuidPattern.test(job) || !isRecognitionReviewDraft(edits))
     return { error: "Check the review draft." };
   const { client } = await requireSession();
   const { error } = await client.rpc("save_recognition_review_draft", {

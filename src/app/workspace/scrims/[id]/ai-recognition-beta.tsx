@@ -9,7 +9,17 @@ import { canMergeBetaScreens } from "@/lib/events/beta-pairing";
 import { proposeScoreboard } from "@/lib/events/scoreboard-proposals";
 import { suggestPlayerIdentities } from "@/lib/events/player-identity";
 import type { Candidate } from "@/lib/events/recognition";
-import { compareBetaRows, scoreBetaDraft } from "@/lib/events/beta-scoring";
+import {
+  buildAutomaticBetaDraft,
+  compareBetaRows,
+  scoreBetaDraft,
+} from "@/lib/events/beta-scoring";
+import {
+  changeMatchLineup,
+  initialMatchLineups,
+  restoreMatchLineups,
+  type SavedMatchPlayer,
+} from "@/lib/events/match-lineup";
 
 type Team = { id: string; name: string };
 type Capture = {
@@ -31,12 +41,20 @@ type Props = {
   draftKey: string;
   roster: Candidate[];
   teams: Team[];
+  matchLineup: SavedMatchPlayer[];
   points: number[];
   multiplier: number;
   onSharedSave: (
     files: File[],
     scans: ScreenRead[],
     modelVersion?: string,
+    reviewDraft?: {
+      teamId: string;
+      placement: number;
+      note: string;
+      players: { id: string; kills: number | null }[];
+    }[],
+    lineups?: Record<string, string[]>,
   ) => void | Promise<void>;
 };
 const empty = (rank: number): Edit => ({
@@ -98,12 +116,16 @@ export function AiRecognitionBeta(p: Props) {
     box: [number, number, number, number];
   } | null>(null);
   const [chosenCapture, setChosenCapture] = useState(0);
-  const [excluded, setExcluded] = useState<string[]>([]);
+  const [lineupSelections, setLineupSelections] = useState<
+    Record<string, string[]>
+  >(() => initialMatchLineups(p.teams, p.roster, p.matchLineup));
   const abort = useRef<AbortController | null>(null);
   const selection = useRef(0);
   const fullscreen = useRef<HTMLDialogElement>(null);
   const key = "ff.ai-beta.v1." + p.draftKey;
-  const roster = p.roster.filter((player) => !excluded.includes(player.id));
+  const roster = p.roster.filter((player) =>
+    lineupSelections[player.teamId]?.includes(player.id),
+  );
   const canMerge = linked(captures, roster);
   const selected = canMerge
     ? captures
@@ -114,9 +136,21 @@ export function AiRecognitionBeta(p: Props) {
     mode === "result"
       ? proposeScoreboard(screens, roster)
       : { teams: [], unmatched: [] };
+  const automaticEdits =
+    mode === "result"
+      ? buildAutomaticBetaDraft(proposed.teams, lineupSelections)
+      : {};
+  const reviewedEdits: Record<number, Edit> = { ...automaticEdits, ...edits };
   const scores =
     mode === "result"
-      ? scoreBetaDraft(edits, groups, roster, p.teams, p.points, p.multiplier)
+      ? scoreBetaDraft(
+          reviewedEdits,
+          groups,
+          roster,
+          p.teams,
+          p.points,
+          p.multiplier,
+        )
       : [];
   const unresolved = groups
     .flatMap((g) => g.players)
@@ -294,7 +328,7 @@ export function AiRecognitionBeta(p: Props) {
     setEdits((current) => ({
       ...current,
       [rank]: {
-        ...fn(current[rank] ?? empty(rank)),
+        ...fn(current[rank] ?? automaticEdits[rank] ?? empty(rank)),
         updatedAt: new Date().toISOString(),
       },
     }));
@@ -352,25 +386,72 @@ export function AiRecognitionBeta(p: Props) {
         </select>
       </label>
       <details>
-        <summary>Current roster ({roster.length} active)</summary>
-        <div className="mt-2 max-h-64 overflow-auto">
-          {p.roster.map((player) => (
-            <label key={player.id} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={!excluded.includes(player.id)}
-                disabled={active}
-                onChange={(e) =>
-                  setExcluded((old) =>
-                    e.target.checked
-                      ? old.filter((id) => id !== player.id)
-                      : [...old, player.id],
-                  )
-                }
-              />
-              {player.teamName} · {player.ign}
-            </label>
-          ))}
+        <summary>Match lineups · select four players for each team</summary>
+        <p className="mt-2 text-sm text-slate-400">
+          Registered substitutes are excluded by default. Select a substitute
+          only when they played this match. Lineups stay in this browser until
+          you explicitly transfer the review.
+        </p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {p.teams.map((team) => {
+            const selectedIds = lineupSelections[team.id] ?? [];
+            const players = p.roster
+              .filter((player) => player.teamId === team.id)
+              .sort((a, b) => a.slot - b.slot);
+            return (
+              <fieldset
+                key={team.id}
+                className="rounded-lg border border-slate-800 p-3"
+              >
+                <legend className="px-1 font-bold">{team.name}</legend>
+                {!players.length && (
+                  <p className="text-sm text-slate-400">
+                    No registered players.
+                  </p>
+                )}
+                {players.map((player) => (
+                  <label
+                    key={player.id}
+                    className="flex items-center gap-2 py-1"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(player.id)}
+                      disabled={
+                        active ||
+                        (!selectedIds.includes(player.id) &&
+                          selectedIds.length >= 4)
+                      }
+                      onChange={(event) => {
+                        const next = changeMatchLineup(
+                          lineupSelections,
+                          team.id,
+                          player.id,
+                          event.target.checked,
+                          p.roster,
+                        );
+                        if (!next) {
+                          setStage(
+                            "A match lineup may contain only four distinct players.",
+                          );
+                          return;
+                        }
+                        setLineupSelections(next);
+                      }}
+                    />
+                    {player.ign}
+                    {player.substitute ? " · Substitute" : ""}
+                  </label>
+                ))}
+                <p className="mt-1 text-xs text-slate-400">
+                  {selectedIds.length}/4 selected
+                  {selectedIds.length === 4
+                    ? " · ready for this match"
+                    : " · incomplete"}
+                </p>
+              </fieldset>
+            );
+          })}
         </div>
       </details>
       <div
@@ -529,7 +610,7 @@ export function AiRecognitionBeta(p: Props) {
                   edits,
                   mode,
                   engine,
-                  excluded,
+                  lineupSelections,
                   savedAt: new Date().toISOString(),
                 }),
               );
@@ -557,7 +638,14 @@ export function AiRecognitionBeta(p: Props) {
               setMode(saved.mode);
               setEdits(saved.edits);
               setEngine(saved.engine);
-              setExcluded(saved.excluded ?? []);
+              setLineupSelections(
+                restoreMatchLineups(
+                  p.teams,
+                  p.roster,
+                  saved.lineupSelections,
+                  p.matchLineup,
+                ),
+              );
               setCompletedFiles([]);
               setChosenCapture(0);
               setLens(null);
@@ -623,7 +711,7 @@ export function AiRecognitionBeta(p: Props) {
             </label>
           )}
           {groups.map((g) => {
-            const row = edits[g.number] ?? empty(g.number);
+            const row = reviewedEdits[g.number] ?? empty(g.number);
             const team = p.teams.find((t) => t.id === row.team);
             return (
               <details
@@ -633,6 +721,9 @@ export function AiRecognitionBeta(p: Props) {
                 <summary>
                   {mode === "result" ? "Placement " : "Slot "}
                   {g.number}{" "}
+                  {automaticEdits[g.number] && !edits[g.number]
+                    ? " · automatic draft"
+                    : ""}{" "}
                   {team?.name ??
                     proposed.teams.find((t) => t.placement === g.number)
                       ?.teamName ??
@@ -851,12 +942,13 @@ export function AiRecognitionBeta(p: Props) {
               )}
               {completedFiles.length === captures.length && canMerge && (
                 <details>
-                  <summary>Send originals to shared match review</summary>
+                  <summary>
+                    Transfer this review to the audited match editor
+                  </summary>
                   <p className="text-sm">
-                    This uploads files and recognition evidence to the shared
-                    workspace. Local corrections stay in your browser. Review
-                    and confirm the results again through the existing audited
-                    editor.
+                    This explicitly uploads the selected originals, recognized
+                    evidence, match lineups and current corrections. The audited
+                    editor still requires you to verify and approve or publish.
                   </p>
                   <button
                     className="secondary"
@@ -869,10 +961,45 @@ export function AiRecognitionBeta(p: Props) {
                         engine.includes("ONNX")
                           ? "v63-browser-v1"
                           : "browser-tesseract",
+                        groups.flatMap((group) => {
+                          const correction = reviewedEdits[group.number];
+                          return correction &&
+                            p.teams.some((team) => team.id === correction.team)
+                            ? [
+                                {
+                                  teamId: correction.team,
+                                  placement: correction.rank,
+                                  note:
+                                    correction.reason ||
+                                    "Transferred from local review; verify against the screenshot.",
+                                  players: correction.players.flatMap(
+                                    (id, index) =>
+                                      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                                        id,
+                                      )
+                                        ? [
+                                            {
+                                              id,
+                                              kills: /^\d{1,2}$/.test(
+                                                correction.kills[index] ?? "",
+                                              )
+                                                ? Number(
+                                                    correction.kills[index],
+                                                  )
+                                                : null,
+                                            },
+                                          ]
+                                        : [],
+                                  ),
+                                },
+                              ]
+                            : [];
+                        }),
+                        lineupSelections,
                       )
                     }
                   >
-                    Upload to shared review
+                    Transfer reviewed draft
                   </button>
                 </details>
               )}

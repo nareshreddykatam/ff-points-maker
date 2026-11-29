@@ -16,6 +16,7 @@ import {
 } from "@/lib/events/recognition";
 import type { OCRJob } from "@/lib/events/recognition-data";
 import type { MatchEntry } from "@/lib/events/player-entry";
+import type { SavedMatchPlayer } from "@/lib/events/match-lineup";
 import {
   approveRecognized,
   recordRecognition,
@@ -39,6 +40,7 @@ type Props = {
   directory: { id: string; name: string }[];
   eventTeams: { id: string; name: string; registered_team_id: string | null }[];
   previous: MatchEntry[];
+  matchLineup?: SavedMatchPlayer[];
   tournament?: boolean;
 };
 type Review = Proposal & {
@@ -284,10 +286,18 @@ export function RecognitionWorkspace(p: Props) {
     scans: import("@/lib/events/layout-evidence").ScreenRead[],
     target: number,
     recognitionModel?: string,
+    reviewDraft?: {
+      teamId: string;
+      placement: number;
+      note: string;
+      players: { id: string; kills: number | null }[];
+    }[],
+    lineups?: Record<string, string[]>,
   ) {
     if (!start()) return;
     setStatus("Saving original screenshots to match " + target + "…");
     const scoreboardBatch = crypto.randomUUID();
+    const savedJobs: string[] = [];
     let recorded = 0;
     try {
       for (const [index, file] of files.entries()) {
@@ -304,6 +314,7 @@ export function RecognitionWorkspace(p: Props) {
           setStatus(upload.error ?? "A pair source could not be saved.");
           return;
         }
+        savedJobs.push(upload.id);
         const scoreboard = scans[index];
         const outcome = await recordRecognition(
           upload.id,
@@ -317,13 +328,32 @@ export function RecognitionWorkspace(p: Props) {
             reviewDraft: upload.reviewDraft,
           },
           "ready",
-          proposeScoreboard(scoreboard, p.roster),
+          proposeScoreboard(
+            scoreboard,
+            lineups
+              ? p.roster.filter((player) =>
+                  lineups[player.teamId]?.includes(player.id),
+                )
+              : p.roster,
+          ),
         );
         if (outcome.error) {
           setStatus(outcome.error);
           return;
         }
         recorded++;
+      }
+      if (reviewDraft?.length && savedJobs[0]) {
+        const savedDraft = await saveRecognitionReviewDraft(
+          savedJobs[0],
+          reviewDraft,
+        );
+        if (savedDraft.error) {
+          setStatus(
+            "Screenshots were saved, but the reviewed corrections did not transfer. Open the shared draft and retry the correction save.",
+          );
+          return;
+        }
       }
       if (target === p.match) window.location.reload();
       else
@@ -508,6 +538,7 @@ export function RecognitionWorkspace(p: Props) {
               draftKey={p.event + ":" + p.group + ":" + p.match}
               roster={p.roster}
               teams={p.eventTeams}
+              matchLineup={p.matchLineup ?? []}
               points={p.points}
               multiplier={p.multiplier}
               onSharedSave={(files, scans, model) =>

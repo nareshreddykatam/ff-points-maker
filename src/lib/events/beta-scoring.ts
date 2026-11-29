@@ -1,5 +1,13 @@
 import type { mergeScreenGroups } from "./layout-evidence";
-import type { Candidate } from "./recognition";
+import type { Candidate, Proposal } from "./recognition";
+
+export type BetaDraftEdit = {
+  team: string;
+  rank: number;
+  players: string[];
+  kills: string[];
+  reason: string;
+};
 
 type Edit = {
   team: string;
@@ -18,6 +26,64 @@ type Row = {
   killPoints: number;
   total: number;
 };
+
+export function buildAutomaticBetaDraft(
+  proposals: Proposal[],
+  activeLineups: Record<string, string[]>,
+): Record<number, BetaDraftEdit> {
+  const candidates = proposals.flatMap((proposal) => {
+    const rank = proposal.placement;
+    const selected = activeLineups[proposal.teamId] ?? [];
+    const ids = proposal.players.map((entry) => entry.player.id);
+    if (
+      rank === null ||
+      !Number.isInteger(rank) ||
+      rank < 1 ||
+      rank > 12 ||
+      proposal.players.length !== 4 ||
+      selected.length !== 4 ||
+      new Set(selected).size !== 4 ||
+      new Set(ids).size !== 4 ||
+      ids.some((id) => !selected.includes(id)) ||
+      proposal.players.some(
+        (entry) =>
+          entry.uncertain ||
+          entry.confidence < 80 ||
+          entry.kills === null ||
+          !Number.isSafeInteger(entry.kills) ||
+          entry.kills < 0 ||
+          (entry.killConfidence ?? 0) < 80,
+      )
+    )
+      return [];
+    return [
+      {
+        rank,
+        edit: {
+          team: proposal.teamId,
+          rank,
+          players: ids,
+          kills: proposal.players.map((entry) => String(entry.kills)),
+          reason:
+            "Auto-assembled from unique roster identities and row evidence; verify against the screenshot.",
+        },
+      },
+    ];
+  });
+  return Object.fromEntries(
+    candidates
+      .filter(({ edit }, index) =>
+        candidates.every(
+          (other, otherIndex) =>
+            index === otherIndex ||
+            (edit.team !== other.edit.team &&
+              edit.rank !== other.edit.rank &&
+              !edit.players.some((id) => other.edit.players.includes(id))),
+        ),
+      )
+      .map(({ rank, edit }) => [rank, edit]),
+  );
+}
 export function compareBetaRows(a: Row, b: Row) {
   return (
     b.total - a.total ||
