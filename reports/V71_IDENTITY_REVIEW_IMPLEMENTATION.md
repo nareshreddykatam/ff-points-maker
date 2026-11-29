@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-V7.1 continues on `codex/v71-player-identity`, after commits `4d241db` and `0149fe4`. Production V7 has not been modified. The unrelated, pre-existing `.gitignore` edit remains unstaged.
+V7.1 continues on `codex/v71-player-identity`, after commits `4d241db` and `0149fe4`. Commit `03cc2d6` added the lineup and identity workflow. Browser verification found that the audited transfer callback dropped corrections and lineup arguments; commit `4728f44` fixes that handoff. Production V7 has not been modified. The unrelated, pre-existing `.gitignore` edit remains unstaged.
 
 - Match-specific active lineups use the existing registered roster. A match defaults only when exactly four starters are known; reviewers can explicitly swap a registered substitute into the active four. Selections persist in the browser draft and are used to constrain identity assignment and score proposals.
 - Name recognition resolves exact IGN and registered alias evidence together as a one-to-one assignment within a squad. Repeated names and ambiguous aliases remain unresolved. OCR-similar suggestions remain human review only.
@@ -16,7 +16,9 @@ The final local checks passed: `npm test` (35/35), `npm run typecheck`, `npm run
 
 The V7.1 browser recognition flow processed the two Scrim129 match screenshots locally in Chrome: 2 images processed, 1 duplicate skipped, 5 placements, 20 name fields, 12 kill fields, 6 neural row regions, 13 CNN checks agreed, 8 unresolved items, and 2 conflicts. It produced 0 proposed players, 0 proposed teams, and 0 scored rows. No POST requests were made while processing; the local draft survived reload. This is an execution/regression check, not an accuracy result.
 
-The existing synthetic browser regression also passed: real Tesseract extracted two names, two kill values, and placement from the browser-generated fixture; duplicate rejection, incomplete-draft safeguards, reviewed publication, and player standings all passed in the development environment. The generic `test:browser` script expects unauthenticated routes, while this development server redirects into the explicitly configured demo workspace, so that script's login assertion does not apply to this local configuration. A separate attempt to exercise the new substitute controls in the UI could not proceed after the server restart because the demo identity credentials were no longer present in that process environment. Unit coverage passes, but a browser-level substitute-swap check remains outstanding.
+The targeted Playwright workflow passed in the isolated development workspace. It registered four starters and one substitute, verified the default active four, swapped in the substitute, recognized a generated scoreboard fixture, transferred four reviewed rows to the audited match editor, and confirmed the `Publish match` control remained disabled. The same match view had no horizontal overflow at 320, 360, 390, 430, 768, or 1440 pixels. This verifies the workflow only; the generated names and kills are synthetic and do not measure recognition accuracy.
+
+The broader `npm run test:browser:demo` Chromium regression passed: six responsive breakpoints, template navigation and reload, scrim creation and six-player scoring, screenshot reload and zoom, saved player defaults, PNG export, and platform admin. It writes synthetic QA records to the isolated `ff-points-maker-dev` project. No production records or real messages were touched.
 
 The local validation screenshot set is at `%TEMP%\ff-v71-129` (Scrim129). It contains three lobby images, two result images, and an aggregate reference table. The lobby images do not supply authoritative team-to-slot membership, and the aggregate table cannot ground-truth player identities or kill assignments. Therefore it cannot support a player-recognition accuracy claim or a full authoritative score comparison.
 
@@ -24,12 +26,12 @@ The original private V7 two-image benchmark pair was not found in the existing p
 
 ## Infrastructure and release status
 
-- No database reset, migration, or production-data write was performed. Existing schema structures already support substitute flags and versioned match lineups.
+- No database reset, migration, or production-data write was performed. Existing schema structures already support substitute flags and versioned match lineups. Browser QA created uniquely named test records and uploaded its synthetic fixture only to the isolated development project.
 - No production Telegram or public website action was taken.
-- Git Credential Manager is configured, but its secure account listing and remote access checks fail in this Windows environment with access denied to `C:\Windows\system-commandline-sentinel-files`. GitHub CLI (`gh`) is not installed. No credential or token was read or displayed.
-- The Vercel deployment listing request returned 403 Forbidden, and the Vercel CLI is not installed. The local `.vercel/project.json` still points to the existing `ff-points-maker` project. The branch was not pushed; no Vercel preview or production deployment was created. No successful push or deployment is claimed.
+- GitHub read access confirms remote branch `codex/v71-player-identity` at `03cc2d6`. The follow-up fix `4728f44` is committed locally but could not be pushed: Git Credential Manager cannot access its Windows prompt path, and the push had no interactive TTY. GitHub CLI (`gh`) is not installed. No credential or token was read or displayed. `.gitignore` remains unstaged.
+- Vercel confirms the existing `ff-points-maker` project is Git-linked to `nareshreddykatam/ff-points-maker` on the Hobby plan. Its automatic branch preview can deploy the current local branch after its latest commits reach GitHub. No preview was created because the remote branch still points to `03cc2d6`, which omits the tested transfer fix. No production deployment was created. The existing production site remains untouched.
 - The implementation adds no paid infrastructure; incremental recurring cost is ₹0.
 
-## Secure GitHub sign-in
+## Release steps
 
-In PowerShell, run `git credential-manager github login` and complete the browser/device sign-in flow. Then run `git push -u origin codex/v71-player-identity`. Do not paste credentials into chat. After the branch is pushed, create and verify a preview before considering production release.
+Push the latest local branch commits (including the tested transfer fix `4728f44`) using an already authenticated GitHub Desktop session (`Push origin`) or another interactive Git client; the Codex shell cannot access the Windows credential prompt. After the push, Vercel's Git integration should create a preview automatically. If it does not, open Vercel Dashboard → `nareshreddykatam's projects` → `ff-points-maker` → `Deployments` → `Create Deployment`, select branch `codex/v71-player-identity`, confirm the source is the latest branch commit, and leave the target as Preview. Verify that preview on desktop and mobile before promoting or merging it to production.
