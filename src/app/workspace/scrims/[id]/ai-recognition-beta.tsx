@@ -16,6 +16,7 @@ import {
 } from "@/lib/events/beta-scoring";
 import {
   changeMatchLineup,
+  initialLineupConfirmation,
   initialMatchLineups,
   restoreMatchLineups,
   type SavedMatchPlayer,
@@ -28,6 +29,12 @@ type Capture = {
   screen: ScreenRead;
   detectorRows: number;
   numericReadings: number;
+  timing: {
+    preparationMs: number;
+    ocrMs: number;
+    modelMs: number;
+    totalMs: number;
+  };
 };
 type Edit = {
   team: string;
@@ -101,6 +108,7 @@ export function AiRecognitionBeta(p: Props) {
   const [mode, setMode] = useState<"result" | "lobby">("result");
   const [files, setFiles] = useState<File[]>([]);
   const [captures, setCaptures] = useState<Capture[]>([]);
+  const [lobbyTemplates, setLobbyTemplates] = useState<ScreenRead[]>([]);
   const [completedFiles, setCompletedFiles] = useState<File[]>([]);
   const [edits, setEdits] = useState<Record<number, Edit>>({});
   const [stage, setStage] = useState("");
@@ -119,10 +127,14 @@ export function AiRecognitionBeta(p: Props) {
   const [lineupSelections, setLineupSelections] = useState<
     Record<string, string[]>
   >(() => initialMatchLineups(p.teams, p.roster, p.matchLineup));
+  const [lineupConfirmed, setLineupConfirmed] = useState<Record<string, boolean>>(
+    () => initialLineupConfirmation(p.teams, p.roster, p.matchLineup),
+  );
   const abort = useRef<AbortController | null>(null);
   const selection = useRef(0);
   const fullscreen = useRef<HTMLDialogElement>(null);
   const key = "ff.ai-beta.v1." + p.draftKey;
+  const lobbyKey = key + ".lobby-templates";
   const roster = p.roster.filter((player) =>
     lineupSelections[player.teamId]?.includes(player.id),
   );
@@ -134,11 +146,14 @@ export function AiRecognitionBeta(p: Props) {
   const groups = mergeScreenGroups(screens, mode);
   const proposed =
     mode === "result"
-      ? proposeScoreboard(screens, roster)
+      ? proposeScoreboard([...screens, ...lobbyTemplates], roster)
       : { teams: [], unmatched: [] };
   const automaticEdits =
     mode === "result"
-      ? buildAutomaticBetaDraft(proposed.teams, lineupSelections)
+      ? buildAutomaticBetaDraft(
+          proposed.teams.filter((proposal) => lineupConfirmed[proposal.teamId]),
+          lineupSelections,
+        )
       : {};
   const reviewedEdits: Record<number, Edit> = { ...automaticEdits, ...edits };
   const scores =
@@ -150,6 +165,8 @@ export function AiRecognitionBeta(p: Props) {
           p.teams,
           p.points,
           p.multiplier,
+          lineupSelections,
+          lineupConfirmed,
         )
       : [];
   const unresolved = groups
@@ -163,6 +180,28 @@ export function AiRecognitionBeta(p: Props) {
       (r) =>
         r.name.status === "conflicting" || r.kills.status === "conflicting",
     ).length;
+
+  useEffect(() => {
+    let current = true;
+    let templates: ScreenRead[] = [];
+    try {
+      const stored = JSON.parse(localStorage.getItem(lobbyKey) ?? "[]");
+      templates = Array.isArray(stored)
+        ? stored.filter(
+            (value): value is ScreenRead =>
+              value?.kind === "lobby" && Array.isArray(value.groups),
+          )
+        : [];
+    } catch {
+      templates = [];
+    }
+    queueMicrotask(() => {
+      if (current) setLobbyTemplates(templates);
+    });
+    return () => {
+      current = false;
+    };
+  }, [lobbyKey]);
 
   useEffect(() => {
     const file = lens ? completedFiles[lens.index] : files[previewIndex];
@@ -228,6 +267,9 @@ export function AiRecognitionBeta(p: Props) {
       const { readFreeFireScreen } = await import("@/lib/events/ocr-layout");
       for (const [i, file] of files.entries()) {
         signal.throwIfAborted();
+        const captureStarted = performance.now();
+        let ocrMs = 0;
+        let modelMs = 0;
         const data = await file.arrayBuffer();
         if (!hasImageHeader(data, file.type)) {
           failures++;
@@ -249,15 +291,18 @@ export function AiRecognitionBeta(p: Props) {
           )
             throw Error("Image dimensions are outside the supported range.");
           setStage("Reading screenshot " + (i + 1) + " of " + files.length);
+          const ocrStarted = performance.now();
           const screen = await readFreeFireScreen(file, mode, (message) => {
             signal.throwIfAborted();
             setStage(message);
           });
+          ocrMs = Math.round(performance.now() - ocrStarted);
           signal.throwIfAborted();
           let detectorRows = 0,
             numericReadings = 0;
           if (mode === "result") {
             try {
+              const modelStarted = performance.now();
               const { readWithBrowserModels } =
                 await import("@/lib/events/onnx-browser");
               const result = await readWithBrowserModels(
@@ -268,6 +313,7 @@ export function AiRecognitionBeta(p: Props) {
               );
               detectorRows = result.detectorRows;
               numericReadings = result.numericReadings;
+              modelMs = Math.round(performance.now() - modelStarted);
               hybrid++;
             } catch {
               signal.throwIfAborted();
@@ -279,6 +325,17 @@ export function AiRecognitionBeta(p: Props) {
             screen,
             detectorRows,
             numericReadings,
+            timing: {
+              preparationMs: Math.max(
+                0,
+                Math.round(
+                  performance.now() - captureStarted - ocrMs - modelMs,
+                ),
+              ),
+              ocrMs,
+              modelMs,
+              totalMs: Math.round(performance.now() - captureStarted),
+            },
           });
           used.push(file);
         } catch {
@@ -290,6 +347,15 @@ export function AiRecognitionBeta(p: Props) {
       }
       signal.throwIfAborted();
       setCaptures(output);
+      if (mode === "lobby") {
+        const templates = output.map((capture) => capture.screen);
+        setLobbyTemplates(templates);
+        try {
+          localStorage.setItem(lobbyKey, JSON.stringify(templates));
+        } catch {
+          setStage("Lobby templates could not be saved in this browser.");
+        }
+      }
       setCompletedFiles(used);
       setChosenCapture(0);
       setLens(null);
@@ -328,7 +394,16 @@ export function AiRecognitionBeta(p: Props) {
     setEdits((current) => ({
       ...current,
       [rank]: {
-        ...fn(current[rank] ?? automaticEdits[rank] ?? empty(rank)),
+        ...(() => {
+          const updated = fn(
+            current[rank] ?? automaticEdits[rank] ?? empty(rank),
+          );
+          return {
+            ...updated,
+            players: [...updated.players, "", "", "", ""].slice(0, 4),
+            kills: [...updated.kills, "", "", "", ""].slice(0, 4),
+          };
+        })(),
         updatedAt: new Date().toISOString(),
       },
     }));
@@ -386,11 +461,13 @@ export function AiRecognitionBeta(p: Props) {
         </select>
       </label>
       <details>
-        <summary>Match lineups · select four players for each team</summary>
+        <summary>Match lineups · select the active players for each team</summary>
         <p className="mt-2 text-sm text-slate-400">
-          Registered substitutes are excluded by default. Select a substitute
-          only when they played this match. Lineups stay in this browser until
-          you explicitly transfer the review.
+          Teams may register up to six players and select one to four who
+          played this match. Registered substitutes are excluded by default.
+          Select only confirmed active players; unselected players are not
+          treated as zero-kill players. Lineups stay in this browser until you
+          explicitly transfer the review.
         </p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           {p.teams.map((team) => {
@@ -431,12 +508,15 @@ export function AiRecognitionBeta(p: Props) {
                           p.roster,
                         );
                         if (!next) {
-                          setStage(
-                            "A match lineup may contain only four distinct players.",
-                          );
+                          setStage("Select at most four distinct active players.");
                           return;
                         }
                         setLineupSelections(next);
+                        setLineupConfirmed((current) => ({
+                          ...current,
+                          [team.id]: false,
+                        }));
+                        setEdits({});
                       }}
                     />
                     {player.ign}
@@ -444,11 +524,25 @@ export function AiRecognitionBeta(p: Props) {
                   </label>
                 ))}
                 <p className="mt-1 text-xs text-slate-400">
-                  {selectedIds.length}/4 selected
-                  {selectedIds.length === 4
-                    ? " · ready for this match"
-                    : " · incomplete"}
+                  {selectedIds.length}/4 active players selected
+                  {lineupConfirmed[team.id]
+                    ? " · confirmed for this match"
+                    : " · needs match confirmation"}
                 </p>
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={lineupConfirmed[team.id] ?? false}
+                    disabled={active || !selectedIds.length}
+                    onChange={(event) =>
+                      setLineupConfirmed((current) => ({
+                        ...current,
+                        [team.id]: event.target.checked,
+                      }))
+                    }
+                  />
+                  I confirm these active players for this match
+                </label>
               </fieldset>
             );
           })}
@@ -611,6 +705,8 @@ export function AiRecognitionBeta(p: Props) {
                   mode,
                   engine,
                   lineupSelections,
+                  lineupConfirmed,
+                  lobbyTemplates,
                   savedAt: new Date().toISOString(),
                 }),
               );
@@ -635,6 +731,13 @@ export function AiRecognitionBeta(p: Props) {
               }
               const saved = JSON.parse(raw);
               setCaptures(saved.captures);
+              if (Array.isArray(saved.lobbyTemplates))
+                setLobbyTemplates(
+                  saved.lobbyTemplates.filter(
+                    (value: ScreenRead) =>
+                      value?.kind === "lobby" && Array.isArray(value.groups),
+                  ),
+                );
               setMode(saved.mode);
               setEdits(saved.edits);
               setEngine(saved.engine);
@@ -645,6 +748,11 @@ export function AiRecognitionBeta(p: Props) {
                   saved.lineupSelections,
                   p.matchLineup,
                 ),
+              );
+              setLineupConfirmed(
+                saved.lineupConfirmed && typeof saved.lineupConfirmed === "object"
+                  ? saved.lineupConfirmed
+                  : initialLineupConfirmation(p.teams, p.roster, p.matchLineup),
               );
               setCompletedFiles([]);
               setChosenCapture(0);
@@ -920,14 +1028,20 @@ export function AiRecognitionBeta(p: Props) {
           })}
           {mode === "result" && (
             <>
+              <h3 className="font-bold">Recognized candidate · unverified</h3>
+              <p className="text-sm text-slate-400">
+                OCR, image-template and lineup matches are review candidates.
+                They do not become verified standings by model agreement.
+              </p>
               <h3 className="font-bold">
-                Provisional match points{" "}
+                Provisional scored teams · unverified{" "}
                 {scores.length < p.teams.length && "· incomplete"}
               </h3>
               {!scores.length ? (
                 <p>
-                  Recognition finished. Confirm unresolved player identities and
-                  kill values to calculate match points.
+                  Match points need a confirmed active lineup and a registered
+                  identity plus a numeric kill value for every player selected
+                  as active. Inactive rows are left blank, never assigned zero.
                 </p>
               ) : (
                 <ol className="list-decimal pl-5">
@@ -940,6 +1054,11 @@ export function AiRecognitionBeta(p: Props) {
                   ))}
                 </ol>
               )}
+              <p className="mt-2 text-xs text-amber-300">
+                Verified results are created only in the audited match workflow
+                after its required review and approval. Provisional points are
+                never official standings.
+              </p>
               {completedFiles.length === captures.length && canMerge && (
                 <details>
                   <summary>

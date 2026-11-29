@@ -50,7 +50,7 @@ try {
       .getByRole("link", { name: "Enter results for match 1", exact: true })
       .click();
     matchUrl = page.url();
-  } else await page.goto(matchUrl);
+  } else await page.goto(matchUrl, { waitUntil: "domcontentloaded" });
   const heading = page.getByText("AI Recognition Beta", { exact: true });
   await heading.click();
   const models = new Set();

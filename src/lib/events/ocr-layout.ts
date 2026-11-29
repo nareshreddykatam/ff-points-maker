@@ -1,4 +1,9 @@
 import type { Evidence, ScreenRead } from "./layout-evidence";
+import {
+  recoverObservedPlacements,
+  type PlacementLabelSample,
+} from "./placement-recovery";
+import { normalizeNameShape } from "./visual-identity";
 
 type Box = Evidence["box"];
 export type NameDiagnostic = {
@@ -73,6 +78,118 @@ function repeatedLobbyOne(
   )
     return;
   return { text: "11", confidence: 0, box };
+}
+
+function repeatedDoubleOne(
+  image: ImageBitmap,
+  box: Box,
+): boolean {
+  const [left, top, width] = box;
+  // Rank scans are intentionally short. Extend the glyph crop downward so
+  // antialiased strokes that begin near a scan boundary are still measured.
+  const height = 0.07;
+  const crop = document.createElement("canvas");
+  crop.width = Math.round(width * image.width);
+  crop.height = Math.round(height * image.height);
+  const ctx = crop.getContext("2d", { willReadFrequently: true });
+  if (!ctx || crop.width < 12 || crop.height < 10) return false;
+  ctx.drawImage(
+    image,
+    left * image.width,
+    top * image.height,
+    width * image.width,
+    height * image.height,
+    0,
+    0,
+    crop.width,
+    crop.height,
+  );
+  const pixels = ctx.getImageData(0, 0, crop.width, crop.height).data;
+  const counts = Array.from({ length: crop.width }, (_, x) => {
+    let count = 0;
+    for (let y = 0; y < crop.height; y++) {
+      const i = (y * crop.width + x) * 4;
+      const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      if ((r + g + b) / 3 > 112 && Math.max(r, g, b) - Math.min(r, g, b) < 115)
+        count++;
+    }
+    return count;
+  });
+  const runs: number[][] = [];
+  for (const [x, count] of counts.entries()) {
+    if (count < crop.height * 0.25) continue;
+    const last = runs.at(-1);
+    if (last && last.at(-1) === x - 1) last.push(x);
+    else runs.push([x]);
+  }
+  if (runs.length !== 2) return false;
+  const [first, second] = runs;
+  const gap = second[0] - first.at(-1)! - 1;
+  const peaks = runs.map((run) => Math.max(...run.map((x) => counts[x])));
+  return (
+    gap >= crop.width * 0.035 &&
+    gap <= crop.width * 0.34 &&
+    runs.every((run) => run.length <= crop.width * 0.23) &&
+    peaks.every((peak) => peak >= crop.height * 0.3) &&
+    Math.abs(peaks[0] - peaks[1]) <= crop.height * 0.25
+  );
+}
+
+function nameShape(image: ImageBitmap, box: Box): number[] {
+  const [x, y, w, h] = box;
+  const width = Math.max(1, Math.round(w * image.width));
+  const height = Math.max(1, Math.round(h * image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return [];
+  context.drawImage(
+    image,
+    x * image.width,
+    y * image.height,
+    w * image.width,
+    h * image.height,
+    0,
+    0,
+    width,
+    height,
+  );
+  const rgba = context.getImageData(0, 0, width, height).data;
+  const gray = new Uint8Array(width * height);
+  const histogram = Array<number>(256).fill(0);
+  for (let i = 0; i < gray.length; i++) {
+    const offset = i * 4;
+    const value = Math.round(
+      (rgba[offset] + rgba[offset + 1] + rgba[offset + 2]) / 3,
+    );
+    gray[i] = value;
+    histogram[value]++;
+  }
+  let bright = 255;
+  let count = 0;
+  while (bright > 65 && count < gray.length * 0.025)
+    count += histogram[bright--];
+  const threshold = Math.max(72, Math.round(bright * 0.64));
+  let left = width,
+    top = height,
+    right = -1,
+    bottom = -1;
+  for (let i = 0; i < gray.length; i++) {
+    if (gray[i] < threshold) continue;
+    const col = i % width;
+    const row = Math.floor(i / width);
+    left = Math.min(left, col);
+    top = Math.min(top, row);
+    right = Math.max(right, col);
+    bottom = Math.max(bottom, row);
+  }
+  return normalizeNameShape(gray, width, height, threshold, {
+    left,
+    top,
+    right,
+    bottom,
+  });
 }
 
 function eliminationSignature(image: ImageBitmap, boxes: Box[]): number[][] {
@@ -232,7 +349,7 @@ export async function readFreeFireScreen(
     variant: "contrast" | "threshold",
     slot: number | null,
     position: number,
-  ) {
+  ): Promise<Evidence | undefined> {
     const [x, y, w, h] = region.box;
     const crop = document.createElement("canvas");
     crop.height = 56;
@@ -361,6 +478,12 @@ export async function readFreeFireScreen(
     return {
       text,
       confidence: data.confidence,
+      visualSignature: normalizeNameShape(gray, crop.width, crop.height, threshold, {
+        left,
+        top,
+        right,
+        bottom,
+      }),
       box: [
         x + (w * left) / crop.width,
         y + (h * top) / crop.height,
@@ -490,57 +613,47 @@ export async function readFreeFireScreen(
     }));
     // Read the independent scrolling column twice. Full-height score rows
     // are only proposed when the label is supported by an observed OCR crop.
-    const rankRegions = Array.from({ length: 25 }, (_, index) => ({
-      box: [0.563, 0.211 + index * 0.027, 0.035, 0.047] as Box,
+    const rankRegions = Array.from({ length: 32 }, (_, index) => ({
+      // Search the complete right panel. Its visible rows can be scrolled or
+      // clipped at the bottom, so a fixed upper crop misses lower placements.
+      box: [0.563, 0.17 + index * 0.025, 0.035, 0.047] as Box,
       digit: true,
     }));
     const sparseRanks = await read(rankRegions);
     const isolatedRanks = await read(rankRegions, true, true);
-    const observations = sparseRanks
-      .map((value, index) => [value, isolatedRanks[index]])
-      .flatMap((values) =>
-        values.filter(
-          (value): value is Evidence =>
-            !!value &&
-            /^[6-9]$|^1[0-2]$/.test(value.text) &&
-            value.confidence >= 65,
-        ),
+    const rankObservations = rankRegions.flatMap((region, index) => {
+      const samples: PlacementLabelSample[] = ([
+        [sparseRanks[index], "sparse"],
+        [isolatedRanks[index], "isolated"],
+      ] as const).flatMap(([value, source]) =>
+        value
+          ? [{
+              text: value.text,
+              confidence: value.confidence,
+              scanTop: region.box[1],
+              source,
+            }]
+          : [],
       );
-    const ordered = observations
-      .map((label) => {
-        const close = observations.filter(
-          (other) =>
-            other.text === label.text &&
-            Math.abs(other.box[1] - label.box[1]) < 0.033,
-        );
-        return {
-          label,
-          weight: close.length,
-          top:
-            close.reduce((sum, value) => sum + value.box[1], 0) / close.length +
-            0.023 -
-            0.053,
-        };
-      })
-      .sort(
-        (a, b) =>
-          b.weight - a.weight || b.label.confidence - a.label.confidence,
+      const numericRank = samples.some(
+        (sample) => /^(?:[6-9]|1[0-2])$/.test(sample.text),
       );
-    for (const { label, top } of ordered) {
-      const number = Number(label.text);
-      if (
-        top < 0.17 ||
-        top > 0.827 ||
-        placements.some(
-          (group) =>
-            group.number === number ||
-            (group.right &&
-              (Math.abs(group.top - top) < 0.063 ||
-                group.top < top !== group.number < number)),
-        )
-      )
-        continue;
-      placements.push({ number, top, right: true });
+      if (!numericRank && repeatedDoubleOne(image, region.box))
+        samples.push({
+          text: "11",
+          confidence: 90,
+          scanTop: region.box[1],
+          source: "visual",
+        });
+      return samples;
+    });
+    const placementCandidates = recoverObservedPlacements(
+      rankObservations,
+      placements.map(({ number }) => number),
+    );
+    for (const candidate of placementCandidates) {
+      if (candidate.accepted)
+        placements.push({ number: candidate.number, top: candidate.top, right: true });
     }
     const cells = placements.flatMap(({ top, right }) =>
       [0, 1, 2, 3].map((i) => {
@@ -569,12 +682,17 @@ export async function readFreeFireScreen(
         return {
           name,
           kills,
-          visible: !right || (y >= 0.222 && y + 0.036 <= 0.865),
+          visible: !right || (y >= 0.222 && y + 0.036 <= 0.98),
         };
       }),
     );
     progress("Reading player names and eliminations");
-    const names = await read(cells.map((cell) => cell.name));
+    const nameRegions = cells.map((cell) => cell.name);
+    const names = await read(nameRegions);
+    for (const [index, evidence] of names.entries()) {
+      if (evidence)
+        evidence.visualSignature = nameShape(image, nameRegions[index].box);
+    }
     const killRegions = cells.map((cell) => cell.kills);
     const kills = await read(killRegions, true);
     progress("Cross-checking elimination digit crops");
@@ -585,6 +703,8 @@ export async function readFreeFireScreen(
         image,
         killRegions.slice(0, 20).map((region) => region.box),
       ),
+      placementCandidates,
+      rankObservations,
       groups: placements.map(({ number }, i) => ({
         number,
         rows: cells.slice(i * 4, i * 4 + 4).map((_, j) => {

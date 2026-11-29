@@ -1,0 +1,437 @@
+{
+  "generatedAt": "2026-11-29T11:29:49.009Z",
+  "datasetStatus": "private development regression; AI-assisted reference proposals are not ground truth",
+  "matches": [
+    {
+      "pair": 1,
+      "pairOrderIsChronological": false,
+      "recognizedCandidateGroups": 12,
+      "playerIdentityProposals": 27,
+      "teamIdentityProposals": 9,
+      "actualAutomaticProvisionalScoredTeams": 0,
+      "actualVerifiedTeams": 0,
+      "completeAutomaticMatch": false,
+      "activeLineupSavedOrConfirmed": false,
+      "processingMs": 31648,
+      "reason": "recognition identity, row evidence, and active lineup confirmation are incomplete",
+      "scoringBlockerGroups": 12,
+      "scoringMode": "candidate only; no reference or poster values entered into recognition"
+    },
+    {
+      "pair": 2,
+      "pairOrderIsChronological": false,
+      "recognizedCandidateGroups": 12,
+      "playerIdentityProposals": 18,
+      "teamIdentityProposals": 6,
+      "actualAutomaticProvisionalScoredTeams": 0,
+      "actualVerifiedTeams": 0,
+      "completeAutomaticMatch": false,
+      "activeLineupSavedOrConfirmed": false,
+      "processingMs": 31924,
+      "reason": "recognition identity, row evidence, and active lineup confirmation are incomplete",
+      "scoringBlockerGroups": 12,
+      "scoringMode": "candidate only; no reference or poster values entered into recognition"
+    },
+    {
+      "pair": 3,
+      "pairOrderIsChronological": false,
+      "recognizedCandidateGroups": 12,
+      "playerIdentityProposals": 17,
+      "teamIdentityProposals": 7,
+      "actualAutomaticProvisionalScoredTeams": 0,
+      "actualVerifiedTeams": 0,
+      "completeAutomaticMatch": false,
+      "activeLineupSavedOrConfirmed": false,
+      "processingMs": 29427,
+      "reason": "recognition identity, row evidence, and active lineup confirmation are incomplete",
+      "scoringBlockerGroups": 12,
+      "scoringMode": "candidate only; no reference or poster values entered into recognition"
+    },
+    {
+      "pair": 4,
+      "pairOrderIsChronological": false,
+      "recognizedCandidateGroups": 12,
+      "playerIdentityProposals": 16,
+      "teamIdentityProposals": 6,
+      "actualAutomaticProvisionalScoredTeams": 0,
+      "actualVerifiedTeams": 0,
+      "completeAutomaticMatch": false,
+      "activeLineupSavedOrConfirmed": false,
+      "processingMs": 28997,
+      "reason": "recognition identity, row evidence, and active lineup confirmation are incomplete",
+      "scoringBlockerGroups": 12,
+      "scoringMode": "candidate only; no reference or poster values entered into recognition"
+    },
+    {
+      "pair": 5,
+      "pairOrderIsChronological": false,
+      "recognizedCandidateGroups": 12,
+      "playerIdentityProposals": 19,
+      "teamIdentityProposals": 7,
+      "actualAutomaticProvisionalScoredTeams": 0,
+      "actualVerifiedTeams": 0,
+      "completeAutomaticMatch": false,
+      "activeLineupSavedOrConfirmed": false,
+      "processingMs": 27068,
+      "reason": "recognition identity, row evidence, and active lineup confirmation are incomplete",
+      "scoringBlockerGroups": 12,
+      "scoringMode": "candidate only; no reference or poster values entered into recognition"
+    },
+    {
+      "pair": 6,
+      "pairOrderIsChronological": false,
+      "recognizedCandidateGroups": 12,
+      "playerIdentityProposals": 19,
+      "teamIdentityProposals": 7,
+      "actualAutomaticProvisionalScoredTeams": 0,
+      "actualVerifiedTeams": 0,
+      "completeAutomaticMatch": false,
+      "activeLineupSavedOrConfirmed": false,
+      "processingMs": 28543,
+      "reason": "recognition identity, row evidence, and active lineup confirmation are incomplete",
+      "scoringBlockerGroups": 12,
+      "scoringMode": "candidate only; no reference or poster values entered into recognition"
+    }
+  ],
+  "oracleScoringOnly": [
+    {
+      "pair": 1,
+      "scoredRows": 12,
+      "rowsExpectedWithKnownSlotProposal": 12,
+      "incompleteOrUnknownTeamGroups": 0,
+      "assumptions": "AI-assisted slot and kill proposals converted into synthetic roster IDs solely to test scoring gate; per-team oracle values are intentionally excluded from the checked-in report and are not actual screenshot recognition or verified results."
+    },
+    {
+      "pair": 3,
+      "scoredRows": 12,
+      "rowsExpectedWithKnownSlotProposal": 12,
+      "incompleteOrUnknownTeamGroups": 0,
+      "assumptions": "AI-assisted slot and kill proposals converted into synthetic roster IDs solely to test scoring gate; per-team oracle values are intentionally excluded from the checked-in report and are not actual screenshot recognition or verified results."
+    },
+    {
+      "pair": 6,
+      "scoredRows": 11,
+      "rowsExpectedWithKnownSlotProposal": 11,
+      "incompleteOrUnknownTeamGroups": 1,
+      "assumptions": "AI-assisted slot and kill proposals converted into synthetic roster IDs solely to test scoring gate; per-team oracle values are intentionally excluded from the checked-in report and are not actual screenshot recognition or verified results."
+    }
+  ],
+  "blockerGroupCounts": {
+    "missing or uncertain player identity": 67,
+    "active lineup unconfirmed": 72,
+    "other validation failure (confidence gate)": 40,
+    "unresolved team identity": 30,
+    "conflicting kill values": 21,
+    "missing kill value": 10
+  },
+  "numericReferenceAgreement": {
+    "fields": 284,
+    "v72": {
+      "match": 233,
+      "mismatch": 7,
+      "conflict": 7,
+      "unresolved": 37
+    },
+    "v73": {
+      "match": 242,
+      "mismatch": 8,
+      "conflict": 8,
+      "unresolved": 26
+    },
+    "v72Cnn": {
+      "match": 238,
+      "mismatch": 1,
+      "conflict": 0,
+      "unresolved": 45
+    },
+    "v73Cnn": {
+      "match": 231,
+      "mismatch": 3,
+      "conflict": 1,
+      "unresolved": 49
+    },
+    "v72ConservativeConsensus": {
+      "match": 238,
+      "mismatch": 1,
+      "conflict": 13,
+      "unresolved": 32
+    },
+    "v73ConservativeConsensus": {
+      "match": 244,
+      "mismatch": 2,
+      "conflict": 17,
+      "unresolved": 21
+    },
+    "groundTruth": "AI-assisted proposal only"
+  },
+  "placementCoverage": [
+    {
+      "pair": 1,
+      "v72Side1": 10,
+      "v72Side2": 11,
+      "v72Union": 12,
+      "v73Side1": 11,
+      "v73Side2": 11,
+      "v73Union": 12,
+      "visiblePlacementsRecovered": 12,
+      "falsePlacementGroups": 0
+    },
+    {
+      "pair": 2,
+      "v72Side1": 10,
+      "v72Side2": 10,
+      "v72Union": 11,
+      "v73Side1": 11,
+      "v73Side2": 10,
+      "v73Union": 12,
+      "visiblePlacementsRecovered": 12,
+      "falsePlacementGroups": 0
+    },
+    {
+      "pair": 3,
+      "v72Side1": 10,
+      "v72Side2": 9,
+      "v72Union": 11,
+      "v73Side1": 11,
+      "v73Side2": 11,
+      "v73Union": 12,
+      "visiblePlacementsRecovered": 12,
+      "falsePlacementGroups": 0
+    },
+    {
+      "pair": 4,
+      "v72Side1": 10,
+      "v72Side2": 10,
+      "v72Union": 11,
+      "v73Side1": 11,
+      "v73Side2": 11,
+      "v73Union": 12,
+      "visiblePlacementsRecovered": 12,
+      "falsePlacementGroups": 0
+    },
+    {
+      "pair": 5,
+      "v72Side1": 10,
+      "v72Side2": 10,
+      "v72Union": 11,
+      "v73Side1": 11,
+      "v73Side2": 10,
+      "v73Union": 12,
+      "visiblePlacementsRecovered": 12,
+      "falsePlacementGroups": 0
+    },
+    {
+      "pair": 6,
+      "v72Side1": 10,
+      "v72Side2": 10,
+      "v72Union": 11,
+      "v73Side1": 11,
+      "v73Side2": 11,
+      "v73Union": 12,
+      "visiblePlacementsRecovered": 12,
+      "falsePlacementGroups": 0
+    }
+  ],
+  "identityModeComparison": [
+    {
+      "pair": 1,
+      "templateCounts": {
+        "visual": 41,
+        "ocr": 41,
+        "hybrid": 41
+      },
+      "visualAssignments": 0,
+      "ocrAssignments": 32,
+      "hybridAssignments": 26,
+      "teamProposalAgreement": {
+        "visual": 0,
+        "ocr": 12,
+        "hybrid": 11
+      },
+      "integrated": {
+        "teams": 9,
+        "players": 27,
+        "methods": {
+          "ocr-exact": 17,
+          "ocr-similar": 10
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "templateCounts": {
+        "visual": 41,
+        "ocr": 41,
+        "hybrid": 41
+      },
+      "visualAssignments": 0,
+      "ocrAssignments": 21,
+      "hybridAssignments": 16,
+      "teamProposalAgreement": {
+        "visual": 0,
+        "ocr": 9,
+        "hybrid": 7
+      },
+      "integrated": {
+        "teams": 6,
+        "players": 18,
+        "methods": {
+          "ocr-similar": 6,
+          "ocr-exact": 12
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "templateCounts": {
+        "visual": 41,
+        "ocr": 41,
+        "hybrid": 41
+      },
+      "visualAssignments": 0,
+      "ocrAssignments": 21,
+      "hybridAssignments": 12,
+      "teamProposalAgreement": {
+        "visual": 0,
+        "ocr": 10,
+        "hybrid": 8
+      },
+      "integrated": {
+        "teams": 7,
+        "players": 17,
+        "methods": {
+          "ocr-similar": 6,
+          "ocr-exact": 11
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "templateCounts": {
+        "visual": 41,
+        "ocr": 41,
+        "hybrid": 41
+      },
+      "visualAssignments": 0,
+      "ocrAssignments": 22,
+      "hybridAssignments": 17,
+      "teamProposalAgreement": {
+        "visual": 0,
+        "ocr": 9,
+        "hybrid": 8
+      },
+      "integrated": {
+        "teams": 6,
+        "players": 16,
+        "methods": {
+          "ocr-exact": 11,
+          "ocr-similar": 5
+        }
+      }
+    },
+    {
+      "pair": 5,
+      "templateCounts": {
+        "visual": 41,
+        "ocr": 41,
+        "hybrid": 41
+      },
+      "visualAssignments": 0,
+      "ocrAssignments": 21,
+      "hybridAssignments": 17,
+      "teamProposalAgreement": {
+        "visual": 0,
+        "ocr": 9,
+        "hybrid": 9
+      },
+      "integrated": {
+        "teams": 7,
+        "players": 19,
+        "methods": {
+          "ocr-exact": 12,
+          "ocr-similar": 7
+        }
+      }
+    },
+    {
+      "pair": 6,
+      "templateCounts": {
+        "visual": 41,
+        "ocr": 41,
+        "hybrid": 41
+      },
+      "visualAssignments": 0,
+      "ocrAssignments": 24,
+      "hybridAssignments": 19,
+      "teamProposalAgreement": {
+        "visual": 0,
+        "ocr": 11,
+        "hybrid": 11
+      },
+      "integrated": {
+        "teams": 7,
+        "players": 19,
+        "methods": {
+          "ocr-similar": 7,
+          "ocr-exact": 12
+        }
+      }
+    }
+  ],
+  "stageOracleDiagnostics": {
+    "rankRecovery": {
+      "result": "72/72 pair-placement groups recovered by real screenshot flow",
+      "expectedValuesFedToRecognition": false
+    },
+    "numericPair4Placement2Row2": {
+      "pair": 4,
+      "placement": 2,
+      "row": 2,
+      "proposalValueUsedOnlyAfterRecognition": "11",
+      "observedPrimaryOcr": [
+        "1",
+        null
+      ],
+      "observedCnnReads": [
+        [
+          "11",
+          "11"
+        ],
+        [
+          "11",
+          "11"
+        ]
+      ],
+      "mergedCandidateValues": [
+        "11",
+        "1"
+      ],
+      "mergedState": "conflicting",
+      "automaticValueAccepted": false,
+      "interpretation": "The two existing CNNs resolve the visible double digit as 11 while primary OCR reads 1. The conservative evidence merge retains both values as a conflict, so 1 is not accepted for scoring."
+    },
+    "scoringGate": [
+      {
+        "pair": 1,
+        "scoredRows": 12,
+        "rowsExpectedWithKnownSlotProposal": 12,
+        "incompleteOrUnknownTeamGroups": 0,
+        "assumptions": "AI-assisted slot and kill proposals converted into synthetic roster IDs solely to test scoring gate; per-team oracle values are intentionally excluded from the checked-in report and are not actual screenshot recognition or verified results."
+      },
+      {
+        "pair": 3,
+        "scoredRows": 12,
+        "rowsExpectedWithKnownSlotProposal": 12,
+        "incompleteOrUnknownTeamGroups": 0,
+        "assumptions": "AI-assisted slot and kill proposals converted into synthetic roster IDs solely to test scoring gate; per-team oracle values are intentionally excluded from the checked-in report and are not actual screenshot recognition or verified results."
+      },
+      {
+        "pair": 6,
+        "scoredRows": 11,
+        "rowsExpectedWithKnownSlotProposal": 11,
+        "incompleteOrUnknownTeamGroups": 1,
+        "assumptions": "AI-assisted slot and kill proposals converted into synthetic roster IDs solely to test scoring gate; per-team oracle values are intentionally excluded from the checked-in report and are not actual screenshot recognition or verified results."
+      }
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import type { Evidence, ScreenRead } from "./layout-evidence";
+import { findTwoDigitSplit } from "./digit-segmentation";
 
 export const modelVersion = "v63-browser-v1";
 const asset = "/recognition-models/v1/";
@@ -93,21 +94,54 @@ function glyphs(ctx: CanvasRenderingContext2D, box: PreviewBox) {
       top <= 0 ||
       bottom >= h - 1 ||
       bh < Math.max(5, h * 0.34) ||
-      bw > 0.95 * bh ||
+      bw > 1.8 * bh ||
       pixels.length < Math.max(6, bh * 0.7)
     )
       continue;
     regions.push({ left, top, width: bw, height: bh, pixels });
   }
   regions.sort((a, b) => a.left - b.left);
-  if (regions.length < 1 || regions.length > 2) return [];
+  const segmented = regions.flatMap((region) => {
+    const projection = Array<number>(region.width).fill(0);
+    for (const pixel of region.pixels)
+      projection[(pixel % w) - region.left]++;
+    const split = findTwoDigitSplit(projection, region.height);
+    if (split === null) return [region];
+    const cut = region.left + split;
+    const halves = [
+      region.pixels.filter((pixel) => pixel % w < cut),
+      region.pixels.filter((pixel) => pixel % w >= cut),
+    ].map((pixels) => {
+      const columns = pixels.map((pixel) => pixel % w);
+      const rows = pixels.map((pixel) => Math.floor(pixel / w));
+      const left = Math.min(...columns),
+        right = Math.max(...columns),
+        top = Math.min(...rows),
+        bottom = Math.max(...rows);
+      return {
+        left,
+        top,
+        width: right - left + 1,
+        height: bottom - top + 1,
+        pixels,
+      };
+    });
+    return halves.every(
+      (half) =>
+        half.pixels.length >= Math.max(5, half.height * 0.55) &&
+        half.height >= region.height * 0.55,
+    )
+      ? halves
+      : [region];
+  });
+  if (segmented.length < 1 || segmented.length > 2) return [];
   if (
-    regions.length === 2 &&
-    Math.abs(regions[0].top - regions[1].top) >
-      Math.max(3, Math.min(regions[0].height, regions[1].height) * 0.26)
+    segmented.length === 2 &&
+    Math.abs(segmented[0].top - segmented[1].top) >
+      Math.max(3, Math.min(segmented[0].height, segmented[1].height) * 0.26)
   )
     return [];
-  return regions.map((region) => {
+  return segmented.map((region) => {
     const img = document.createElement("canvas");
     img.width = region.width;
     img.height = region.height;

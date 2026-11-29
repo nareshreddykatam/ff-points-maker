@@ -26,6 +26,11 @@ export type Detection = {
   kills: number | null;
   confidence: number;
   killConfidence?: number;
+  identityMethod?: "ocr-exact" | "ocr-alias" | "ocr-similar" | "visual" | "hybrid";
+  identityScore?: number;
+  identityMargin?: number;
+  visualScore?: number;
+  textScore?: number;
   region: Region;
   killRegion?: Region;
   nameSource?: number;

@@ -1,217 +1,249 @@
+import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { loadShadowDataset } from "./shadow-dataset.mjs";
-import { compareShadowMatch } from "../src/lib/events/shadow-comparison.ts";
-import { proposeScoreboard } from "../src/lib/events/scoreboard-proposals.ts";
 import { chromium } from "playwright-core";
 import {
-  mergeScreenGroups,
-  compareEliminationShapes,
-  compareResults,
-} from "../src/lib/events/layout-evidence.ts";
+  buildPartitionMap,
+  requireDevelopmentScrim,
+} from "./benchmark-splits.mjs";
 
-const [manifestPath, priorPath] = process.argv.slice(2);
-if (!manifestPath)
-  throw new Error("Pass the path of a private benchmark manifest.");
+const [manifestPath] = process.argv.slice(2);
+assert.ok(manifestPath, "Pass a private browser benchmark manifest.");
 const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
 const base = path.dirname(path.resolve(manifestPath));
 const target = new URL(manifest.url);
-if (target.protocol !== "http:" || target.hostname !== "127.0.0.1")
-  throw new Error("Run benchmarks against the loopback application.");
+assert.equal(target.protocol, "http:", "Use the local loopback app only.");
+assert.equal(target.hostname, "127.0.0.1", "Use the local loopback app only.");
+assert.ok(
+  manifest.output,
+  "Write complete evidence only to a private output path.",
+);
+
+const partitionFile = path.resolve(base, manifest.partitionManifest);
+const partition = JSON.parse(await fs.readFile(partitionFile, "utf8"));
+const partitionByScrim = buildPartitionMap(partition);
+
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE,
   channel: "chrome",
 });
 const reports = [];
 try {
-  for (const config of manifest.datasets) {
-    const folder = path.resolve(base, config.folder ?? ".");
-    const annotations = config.groundTruth
-      ? JSON.parse(
-          await fs.readFile(path.resolve(folder, config.groundTruth), "utf8"),
-        )
-      : {};
-    const dataset = config;
-    const captures = async (value) => {
-      const paths = Array.isArray(value)
-        ? value.map((name) => path.resolve(folder, name))
-        : (
-            await fs.readdir(path.resolve(folder, value), {
-              withFileTypes: true,
-            })
-          )
-            .filter(
-              (file) => file.isFile() && /\.(png|jpe?g|webp)$/i.test(file.name),
-            )
-            .map((file) => path.resolve(folder, value, file.name))
-            .sort();
-      if (!paths.length || paths.length > 20)
-        throw Error("Each capture collection needs 1–20 images.");
-      return paths;
-    };
-    const [lobbyFiles, resultFiles, slotList] = await Promise.all([
-      captures(dataset.lobby),
-      captures(dataset.result),
-      dataset.slotList
-        ? fs.readFile(path.resolve(folder, dataset.slotList), "utf8")
-        : dataset.slots,
-    ]);
-    if (config.shadow && !slotList)
-      throw Error("Shadow datasets require a slot list.");
-    const shadow = config.shadow
-      ? await loadShadowDataset(folder, config.shadow, resultFiles.length)
-      : null;
-    const page = await browser.newPage({
-      viewport: { width: 390, height: 900 },
-    });
-    await page.addInitScript(() => {
-      const original = URL.createObjectURL;
-      URL.createObjectURL = (blob) => {
-        if (blob.type === "application/json")
-          window.benchmarkRead = blob.text();
-        return original.call(URL, blob);
-      };
-    });
-    await page.goto(target.href);
-    const read = async (kind, files) => {
-      const title =
-        kind === "lobby"
-          ? "Read lobby screenshot slots"
-          : "Compare scoreboard crops for one match";
-      await page.getByText(title, { exact: true }).click();
-      const control = page.getByLabel(
-        kind === "lobby"
-          ? "Lobby screenshots"
-          : "Scoreboards for the same match",
-      );
-      const review = control.locator("../..");
-      await control.setInputFiles(
-        files.map((file) => path.resolve(base, file)),
-      );
-      await review
-        .getByRole("status")
-        .filter({ hasText: "Recognition complete" })
-        .waitFor({ timeout: 180_000 });
-      await review
-        .getByRole("button", { name: "Export recognition evidence" })
-        .click();
-      return JSON.parse(await page.evaluate(() => window.benchmarkRead));
-    };
-    const start = performance.now();
-    const lobby = await read("lobby", lobbyFiles);
-    const result = await read("result", resultFiles);
-    const processingMs = Math.round(performance.now() - start);
-    const shadowReports = shadow?.matches.map((match) => {
-      const proposal = proposeScoreboard(
-        match.captures.map((index) => result[index - 1]),
-        shadow.registry,
-      );
-      const observed = proposal.teams.map((team) => ({
-        id: team.teamId,
-        name: team.teamName,
-        placement: team.placement,
-        complete: team.issues.length === 0,
-        players: team.players.map((value) => ({
-          id: value.player.id,
-          kills: value.kills,
-          uncertain: value.uncertain,
-        })),
-      }));
-      return {
-        match: match.number,
-        captures: match.captures,
-        ...compareShadowMatch(observed, match.official, shadow.rules),
-        unmatched: proposal.unmatched,
-      };
-    });
-    const mergedLobby = mergeScreenGroups(lobby, "lobby");
-    const scoreboards = result.map((screen) =>
-      mergeScreenGroups([screen], "result"),
+  for (const dataset of manifest.datasets ?? []) {
+    const { id: scrimId, partition: split } = requireDevelopmentScrim(
+      partitionByScrim,
+      dataset.scrimId,
+      dataset.partition,
     );
-    const observed = (field) => {
-      if (field.kind === "slot")
-        return {
-          value: mergedLobby.find((group) => group.number === field.number)
-            ?.number,
-        };
-      if (field.kind === "pair") {
-        const [a, b] = field.captures.map((index) => result[index - 1]);
-        const shape = compareEliminationShapes(a, b);
-        return {
-          value: shape
-            ? shape.comparable >= 15 &&
-              shape.close >= Math.max(13, Math.ceil(shape.comparable * 0.8))
-            : compareResults(a, b).supportingGroups >= 2,
-        };
-      }
-      const groups =
-        field.kind === "lobbyName"
-          ? mergedLobby
-          : scoreboards[field.capture - 1];
-      const group = groups?.find((group) => group.number === field.number);
-      if (field.kind === "placement") return { value: group?.number };
-      const player = group?.players[field.position - 1];
-      const evidence = field.kind === "kills" ? player?.kills : player?.name;
-      return {
-        value: evidence?.value?.text,
-        uncertain: evidence?.status === "conflicting",
-      };
+
+    const folder = path.resolve(base, dataset.folder ?? ".");
+    const files = (list, label) => {
+      assert.ok(
+        Array.isArray(list) && list.length > 0,
+        `${label} needs images.`,
+      );
+      assert.ok(
+        list.length <= 6,
+        `${label} supports at most six images per browser run.`,
+      );
+      return list.map((file) => path.resolve(folder, file));
     };
-    const fields = (annotations.fields ?? dataset.fields ?? []).map((field) => {
-      const { value, uncertain } = observed(field);
-      return {
-        id: field.id,
-        kind: field.kind,
-        expected: field.expected,
-        actual: value,
-        status:
-          field.expected === null
-            ? "unannotated"
-            : uncertain
-              ? "uncertain"
-              : value === undefined
-                ? "missing"
-                : String(value) === String(field.expected)
-                  ? "correct"
-                  : "incorrect",
-      };
+    const lobbyFiles = files(dataset.lobby, "Lobby");
+    const resultFiles = files(dataset.result, "Results");
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 1000 },
     });
-    reports.push({
-      id: dataset.id,
-      slots: slotList,
-      processingMs,
-      shadow: shadowReports,
-      counts: fields.reduce((counts, field) => {
-        const kind = (counts[field.kind] ??= {});
-        kind[field.status] = (kind[field.status] ?? 0) + 1;
-        return counts;
-      }, {}),
-      fields,
-      manualCorrections:
-        annotations.manualCorrections ?? dataset.manualCorrections ?? [],
+    const nonReadRequests = [];
+    page.on("request", (request) => {
+      if (!new Set(["GET", "HEAD"]).has(request.method()))
+        nonReadRequests.push({ method: request.method(), url: request.url() });
     });
+    await page.goto(
+      new URL(
+        `/workspace/scrims/${encodeURIComponent(dataset.eventId)}?match=${dataset.match ?? 1}`,
+        target,
+      ).href,
+    );
+    await page.getByText("AI Recognition Beta", { exact: true }).click();
+    const fileInput = page
+      .locator("label")
+      .filter({ hasText: "Select or drop original screenshots" })
+      .locator('input[type="file"]');
+
+    async function recognize(kind, selectedFiles) {
+      await page.getByLabel("Screenshot type").selectOption(kind);
+      await fileInput.setInputFiles(selectedFiles);
+      await page.getByRole("button", { name: /^Run recognition/ }).click();
+      await page
+        .getByText("Recognition finished. Review the evidence.", {
+          exact: true,
+        })
+        .waitFor({ timeout: 900_000 });
+      await page
+        .getByRole("button", { name: "Save local draft", exact: true })
+        .click();
+      await page
+        .getByText("Draft saved on this browser.", { exact: true })
+        .waitFor();
+      const drafts = await page.evaluate(() =>
+        Object.keys(localStorage)
+          .filter((key) => key.startsWith("ff.ai-beta.v1."))
+          .map((key) => ({ key, value: localStorage.getItem(key) })),
+      );
+      const draft = drafts.find((entry) => {
+        try {
+          return Array.isArray(JSON.parse(entry.value ?? "").captures);
+        } catch {
+          return false;
+        }
+      });
+      if (!draft?.value)
+        throw Error("Local recognition evidence was not saved.");
+      return JSON.parse(draft.value);
+    }
+
+    const started = performance.now();
+    const lobby = await recognize("lobby", lobbyFiles);
+    const result = await recognize("result", resultFiles);
+    const recognitionSummary = await page
+      .locator("p")
+      .filter({ hasText: /proposed teams/ })
+      .last()
+      .innerText()
+      .catch(() => "");
+    const processingMs = Math.round(performance.now() - started);
     await page.close();
+    if (nonReadRequests.length)
+      throw Error(
+        "Benchmark attempted a non-read browser request; aborting export.",
+      );
+
+    const report = {
+      id: dataset.id,
+      scrimId,
+      partition: split,
+      eventId: dataset.eventId,
+      match: dataset.match ?? 1,
+      processingMs,
+      recognitionSummary,
+      captures: [...lobby.captures, ...result.captures].map((capture) => ({
+        name: capture.name,
+        sha256: capture.hash,
+        kind: capture.screen.kind,
+        groups: capture.screen.groups.length,
+        candidateRowSlots: capture.screen.groups.length * 4,
+        nameValues: capture.screen.groups.reduce(
+          (count, group) => count + group.rows.filter((row) => row.name).length,
+          0,
+        ),
+        nameCandidates: capture.screen.groups.reduce(
+          (count, group) =>
+            count +
+            group.rows.reduce(
+              (sum, row) =>
+                sum + Number(!!row.name) + (row.alternateNames?.length ?? 0),
+              0,
+            ),
+          0,
+        ),
+        killValues: capture.screen.groups.reduce(
+          (count, group) =>
+            count + group.rows.filter((row) => row.kills).length,
+          0,
+        ),
+        killAlternates: capture.screen.groups.reduce(
+          (count, group) =>
+            count +
+            group.rows.reduce(
+              (sum, row) => sum + (row.alternateKills?.length ?? 0),
+              0,
+            ),
+          0,
+        ),
+        detectorRows: capture.detectorRows,
+        numericReadings: capture.numericReadings,
+        timing: capture.timing,
+        screen: capture.screen,
+      })),
+      safety: {
+        originalsTransferred: false,
+        databaseWrites: false,
+        productionMessagesPublished: false,
+      },
+    };
+
+    // Expected answers are intentionally loaded only after recognition finishes.
+    if (dataset.groundTruth) {
+      const truth = JSON.parse(
+        await fs.readFile(path.resolve(folder, dataset.groundTruth), "utf8"),
+      );
+      report.groundTruthFields = (truth.fields ?? []).map((field) => {
+        const collection =
+          field.kind === "slot" || field.kind === "lobbyName" ? lobby : result;
+        const capture = collection.captures[(field.capture ?? 1) - 1];
+        const group = capture?.screen.groups.find(
+          (item) => item.number === field.number,
+        );
+        const row = group?.rows[(field.position ?? 1) - 1];
+        const actual =
+          field.kind === "slot"
+            ? group?.number
+            : field.kind === "placement"
+              ? group?.number
+              : field.kind === "kills"
+                ? row?.kills?.text
+                : field.kind === "lobbyName"
+                  ? (row?.name?.text ?? row?.alternateNames?.[0]?.text)
+                  : field.kind === "name"
+                    ? row?.name?.text
+                    : undefined;
+        return {
+          id: field.id,
+          kind: field.kind,
+          provenance: field.provenance ?? "missing",
+          expected: field.expected,
+          actual,
+          status:
+            field.expected === undefined || field.expected === null
+              ? "missing"
+              : actual === undefined
+                ? "unresolved"
+                : String(actual) === String(field.expected)
+                  ? "match"
+                  : "mismatch",
+          automaticallyAccepted: false,
+        };
+      });
+    }
+    reports.push(report);
   }
 } finally {
   await browser.close();
 }
-if (priorPath) {
-  const prior = JSON.parse(await fs.readFile(priorPath, "utf8"));
-  for (const report of reports) {
-    const old = new Map(
-      prior
-        .find((item) => item.id === report.id)
-        ?.fields.map((field) => [field.id, field.status]),
-    );
-    report.regressions = report.fields
-      .filter(
-        (field) =>
-          old.get(field.id) === "correct" && field.status !== "correct",
-      )
-      .map((field) => field.id);
-  }
-}
-const output = JSON.stringify(reports, null, 2);
-if (manifest.output)
-  await fs.writeFile(path.resolve(base, manifest.output), output + "\n");
-else console.log(output);
+
+const output = JSON.stringify(
+  { generatedAt: new Date().toISOString(), reports },
+  null,
+  2,
+);
+await fs.writeFile(path.resolve(base, manifest.output), output + "\n");
+console.log(
+  JSON.stringify(
+    reports.map((report) => ({
+      id: report.id,
+      scrimId: report.scrimId,
+      partition: report.partition,
+      processingMs: report.processingMs,
+      captures: report.captures.map((capture) => ({
+        name: capture.name,
+        kind: capture.kind,
+        groups: capture.groups,
+        nameValues: capture.nameValues,
+        killValues: capture.killValues,
+        detectorRows: capture.detectorRows,
+        numericReadings: capture.numericReadings,
+        timing: capture.timing,
+      })),
+    })),
+  ),
+);

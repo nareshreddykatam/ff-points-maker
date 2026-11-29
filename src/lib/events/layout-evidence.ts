@@ -3,6 +3,7 @@ export type Evidence = {
   confidence: number;
   sourceIndex?: number;
   box: [number, number, number, number];
+  visualSignature?: number[];
 };
 export type ScoreRow = {
   name?: Evidence;
@@ -15,6 +16,22 @@ export type ScreenRead = {
   kind: "lobby" | "result";
   groups: ScreenGroup[];
   signature?: number[][];
+  placementCandidates?: PlacementCandidate[];
+  rankObservations?: {
+    text: string;
+    confidence: number;
+    scanTop: number;
+    source: "sparse" | "isolated" | "visual";
+  }[];
+};
+
+export type PlacementCandidate = {
+  number: number;
+  top: number;
+  confidence: number;
+  support: number;
+  accepted: boolean;
+  reason: "accepted" | "weak-evidence" | "duplicate-rank" | "overlapping-label" | "out-of-frame";
 };
 
 export function mergeFields(fields: Evidence[]) {

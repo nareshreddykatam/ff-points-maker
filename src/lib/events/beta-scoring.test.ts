@@ -174,3 +174,85 @@ test("automatic rows require a unique four-player lineup and confident row-align
     0,
   );
 });
+
+test("a confirmed two-player lineup scores only its observed kills, never absent players as zero", () => {
+  const shortRoster = roster.slice(0, 2);
+  const shortLineup = { team: ["a", "b"] };
+  const shortEdit = {
+    ...edit,
+    players: ["", "a", "", "b"],
+    kills: ["", "3", "", "2"],
+  };
+  assert.equal(
+    scoreBetaDraft(
+      { 1: shortEdit },
+      groups,
+      shortRoster,
+      teams,
+      points,
+      2,
+      shortLineup,
+      { team: true },
+    )[0]?.kills,
+    5,
+  );
+  assert.deepEqual(
+    scoreBetaDraft(
+      {
+        1: {
+          ...shortEdit,
+          players: ["", "a", "", ""],
+          kills: ["", "3", "", ""],
+        },
+      },
+      groups,
+      shortRoster,
+      teams,
+      points,
+      2,
+      shortLineup,
+      { team: true },
+    ),
+    [],
+  );
+  assert.deepEqual(
+    scoreBetaDraft(
+      { 1: shortEdit },
+      groups,
+      shortRoster,
+      teams,
+      points,
+      2,
+      shortLineup,
+      { team: false },
+    ),
+    [],
+  );
+});
+
+test("automatic scoring accepts an explicitly selected lineup shorter than four", () => {
+  const proposal = {
+    teamId: "team",
+    teamName: "Team",
+    placement: 1,
+    confidence: 96,
+    issues: [],
+    players: roster.slice(0, 2).map((player, index) => ({
+      player,
+      raw: player.ign,
+      kills: index,
+      confidence: 96,
+      killConfidence: 94,
+      uncertain: false,
+      region: { x0: 0, x1: 1, y0: index, y1: index + 1 },
+    })),
+  };
+  assert.deepEqual(
+    buildAutomaticBetaDraft([proposal], { team: ["a", "b"] })[1]?.players,
+    ["a", "b"],
+  );
+  assert.equal(
+    buildAutomaticBetaDraft([proposal], { team: ["a", "b", "c"] })[1],
+    undefined,
+  );
+});

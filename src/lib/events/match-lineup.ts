@@ -6,6 +6,32 @@ export type SavedMatchPlayer = {
   slot: number;
 };
 
+export function initialLineupConfirmation(
+  teams: { id: string }[],
+  roster: Candidate[],
+  saved: SavedMatchPlayer[] = [],
+) {
+  return Object.fromEntries(
+    teams.map((team) => {
+      const ids = saved
+        .filter((player) => player.team_id === team.id)
+        .map((player) => player.player_id);
+      const available = new Set(
+        roster
+          .filter((player) => player.teamId === team.id)
+          .map((player) => player.id),
+      );
+      return [
+        team.id,
+        ids.length >= 1 &&
+          ids.length <= 4 &&
+          new Set(ids).size === ids.length &&
+          ids.every((id) => available.has(id)),
+      ];
+    }),
+  ) as Record<string, boolean>;
+}
+
 export function initialMatchLineups(
   teams: { id: string }[],
   roster: Candidate[],
@@ -21,16 +47,17 @@ export function initialMatchLineups(
         .sort((a, b) => a.slot - b.slot)
         .map((player) => player.player_id);
       const savedIsValid =
-        savedIds.length === 4 &&
-        new Set(savedIds).size === 4 &&
+        savedIds.length >= 1 &&
+        savedIds.length <= 4 &&
+        new Set(savedIds).size === savedIds.length &&
         savedIds.every((id) => available.some((player) => player.id === id));
       const starters = available.filter((player) => !player.substitute);
       return [
         team.id,
         savedIsValid
           ? savedIds
-          : starters.length === 4
-            ? starters.map((player) => player.id)
+          : starters.length > 0
+            ? starters.slice(0, 4).map((player) => player.id)
             : [],
       ];
     }),
@@ -93,5 +120,9 @@ export function validMatchLineup(
   teamId: string,
 ) {
   const players = selected[teamId] ?? [];
-  return players.length === 4 && new Set(players).size === 4;
+  return (
+    players.length >= 1 &&
+    players.length <= 4 &&
+    new Set(players).size === players.length
+  );
 }

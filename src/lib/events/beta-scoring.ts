@@ -40,10 +40,14 @@ export function buildAutomaticBetaDraft(
       !Number.isInteger(rank) ||
       rank < 1 ||
       rank > 12 ||
-      proposal.players.length !== 4 ||
-      selected.length !== 4 ||
-      new Set(selected).size !== 4 ||
-      new Set(ids).size !== 4 ||
+      proposal.players.length < 1 ||
+      proposal.players.length > 4 ||
+      selected.length < 1 ||
+      selected.length > 4 ||
+      proposal.players.length !== selected.length ||
+      new Set(selected).size !== selected.length ||
+      new Set(ids).size !== ids.length ||
+      selected.some((id) => !ids.includes(id)) ||
       ids.some((id) => !selected.includes(id)) ||
       proposal.players.some(
         (entry) =>
@@ -104,6 +108,15 @@ export function scoreBetaDraft(
   teams: Team[],
   points: number[],
   multiplier: number,
+  activeLineups: Record<string, string[]> = Object.fromEntries(
+    teams.map((team) => [
+      team.id,
+      roster.filter((player) => player.teamId === team.id).map((player) => player.id),
+    ]),
+  ),
+  confirmedLineups: Record<string, boolean> = Object.fromEntries(
+    teams.map((team) => [team.id, true]),
+  ),
 ): Row[] {
   if (
     points.length !== 12 ||
@@ -117,29 +130,46 @@ export function scoreBetaDraft(
   );
   return proposed.flatMap((r) => {
     const team = teams.find((t) => t.id === r.team);
+    const selected = activeLineups[r.team] ?? [];
+    const assigned = r.players.map((id, index) => ({ id, kills: r.kills[index] ?? "" }));
+    const used = assigned.filter((item) => item.id);
     if (
       !team ||
+      !confirmedLineups[r.team] ||
       !r.reason.trim() ||
       !Number.isInteger(r.rank) ||
       r.rank < 1 ||
       r.rank > 12 ||
-      r.players.length !== 4 ||
-      new Set(r.players).size !== 4 ||
-      r.players.some(
-        (id) => !roster.some((p) => p.id === id && p.teamId === r.team),
+      selected.length < 1 ||
+      selected.length > 4 ||
+      r.players.length !== r.kills.length ||
+      r.players.length > 4 ||
+      r.kills.length > 4 ||
+      used.length !== selected.length ||
+      new Set(used.map((item) => item.id)).size !== selected.length ||
+      used.some((item) => !selected.includes(item.id)) ||
+      selected.some((id) => !used.some((item) => item.id === id)) ||
+      assigned.some(
+        (item) =>
+          (!item.id && !!item.kills) ||
+          (item.id && !/^\d{1,2}$/.test(item.kills)),
       ) ||
-      r.kills.length !== 4 ||
-      r.kills.some((k) => !/^\d{1,2}$/.test(k)) ||
+      used.some((item) =>
+        !roster.some((p) => p.id === item.id && p.teamId === r.team),
+      ) ||
+      selected.some((id) =>
+        !roster.some((p) => p.id === id && p.teamId === r.team),
+      ) ||
       proposed.some(
         (other) =>
           other !== r &&
           (other.team === r.team ||
             other.rank === r.rank ||
-            r.players.some((id) => other.players.includes(id))),
+            used.some((item) => other.players.includes(item.id))),
       )
     )
       return [];
-    const kills = r.kills.reduce((sum, k) => sum + Number(k), 0);
+    const kills = used.reduce((sum, item) => sum + Number(item.kills), 0);
     const placementPoints = points[r.rank - 1],
       killPoints = kills * multiplier;
     return [
