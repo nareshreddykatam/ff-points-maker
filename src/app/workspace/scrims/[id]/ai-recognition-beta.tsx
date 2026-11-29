@@ -7,6 +7,7 @@ import {
 } from "@/lib/events/layout-evidence";
 import { canMergeBetaScreens } from "@/lib/events/beta-pairing";
 import { proposeScoreboard } from "@/lib/events/scoreboard-proposals";
+import { suggestPlayerIdentities } from "@/lib/events/player-identity";
 import type { Candidate } from "@/lib/events/recognition";
 import { compareBetaRows, scoreBetaDraft } from "@/lib/events/beta-scoring";
 
@@ -692,6 +693,14 @@ export function AiRecognitionBeta(p: Props) {
                       player.name.candidates[0] ??
                       player.kills.value ??
                       player.kills.candidates[0];
+                    const identitySuggestions =
+                      mode === "result" && e && player.name.candidates.length
+                        ? suggestPlayerIdentities(
+                            player.name.candidates[0].text,
+                            roster,
+                            { teamId: row.team || undefined, limit: 3 },
+                          )
+                        : [];
                     const evidenceIndex =
                       e?.sourceIndex === undefined
                         ? -1
@@ -767,6 +776,33 @@ export function AiRecognitionBeta(p: Props) {
                                 }
                               />
                             </label>
+                          </div>
+                        )}
+                        {identitySuggestions.length > 0 && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="text-slate-400">
+                              Suggestions to verify against screenshot:
+                            </span>
+                            {identitySuggestions.map((suggestion) => (
+                              <button
+                                key={suggestion.player.id}
+                                type="button"
+                                className="secondary"
+                                aria-label={`Confirm ${suggestion.player.ign} for OCR ${player.name.candidates[0].text}`}
+                                onClick={() =>
+                                  edit(g.number, (r) => ({
+                                    ...r,
+                                    players: r.players.map((value, i) =>
+                                      i === index
+                                        ? suggestion.player.id
+                                        : value,
+                                    ),
+                                  }))
+                                }
+                              >
+                                {suggestion.player.ign} · {suggestion.evidence}
+                              </button>
+                            ))}
                           </div>
                         )}
                       </li>

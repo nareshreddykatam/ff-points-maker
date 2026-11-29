@@ -4,6 +4,7 @@ import {
   normalizeIgn,
   recognizeRoster,
 } from "../src/lib/events/recognition.ts";
+import { suggestPlayerIdentities } from "../src/lib/events/player-identity.ts";
 import { importRosterRows, parseCsv } from "../src/lib/events/roster-import.ts";
 
 const roster = [
@@ -91,4 +92,37 @@ test("CSV handles quoted names and rejects duplicate player UIDs across teams", 
     () => importRosterRows([...rows, ["Blue", "B", "Sol", "12345678"]]),
     /Duplicate player/,
   );
+});
+
+test("identity suggestions preserve exact names and verified aliases", () => {
+  assert.equal(suggestPlayerIdentities("ＡＣＥ★", roster)[0].player.id, "a");
+  const alias = suggestPlayerIdentities("ace-x", roster)[0];
+  assert.equal(alias.player.id, "a");
+  assert.equal(alias.evidence, "alias");
+});
+
+test("OCR confusions rank a suggestion but do not merge nearby identities", () => {
+  const candidates = [
+    { id: "one", teamId: "red", teamName: "Red", ign: "Pilot", slot: 1 },
+    { id: "two", teamId: "red", teamName: "Red", ign: "PiIot", slot: 2 },
+  ];
+  const suggestions = suggestPlayerIdentities("P1lot", candidates);
+  assert.equal(suggestions.length, 2);
+  assert.ok(suggestions.every((entry) => entry.evidence === "ocr-similar"));
+  assert.notEqual(suggestions[0].player.id, suggestions[1].player.id);
+});
+
+test("duplicate registered names remain ambiguous and team filters constrain suggestions", () => {
+  const duplicate = [roster[0], { ...roster[0], id: "other", teamId: "other" }];
+  assert.deepEqual(
+    suggestPlayerIdentities("Ace", duplicate).map((entry) => entry.player.id),
+    ["a", "other"],
+  );
+  assert.deepEqual(
+    suggestPlayerIdentities("Ace", duplicate, { teamId: "other" }).map(
+      (entry) => entry.player.id,
+    ),
+    ["other"],
+  );
+  assert.deepEqual(suggestPlayerIdentities("???", roster), []);
 });
