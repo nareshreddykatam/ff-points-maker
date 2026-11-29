@@ -541,8 +541,8 @@ export function RecognitionWorkspace(p: Props) {
               matchLineup={p.matchLineup ?? []}
               points={p.points}
               multiplier={p.multiplier}
-              onSharedSave={(files, scans, model) =>
-                assignPair(files, scans, p.match, model)
+              onSharedSave={(files, scans, model, reviewDraft, lineups) =>
+                assignPair(files, scans, p.match, model, reviewDraft, lineups)
               }
             />
           </div>
