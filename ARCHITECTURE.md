@@ -68,3 +68,7 @@ The benchmark runner provides shadow mode. The recognition registry and verified
 ## V4.1 organiser interface
 
 The workspace shell uses the same four destinations across desktop and mobile. Event section controls group existing server-backed workflows without changing their routes or permission checks. Scrim setup stores basic form progress in the current browser tab for reload recovery. On creation, explicitly checked roster names are linked through the existing lobby roster RPC after group slots are available. Screenshot recognition still runs in the browser with the existing Tesseract pipeline.
+
+## V7 browser inference
+
+The match workspace lazy-loads Tesseract, a 256×144 ONNX detector and two segmented-glyph classifiers. Single-threaded WASM executes locally and can fall back to OCR. On-device observations and edits use a per-match browser key. Shared handoff calls existing private-storage recognition actions and preserves model metadata. Public static files contain model graphs and runtime assets only.

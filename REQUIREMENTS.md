@@ -64,3 +64,7 @@ Manual and recognition-assisted submissions require a revision-scoped verificati
 ## V4.1 organiser experience
 
 Approved on 27 November 2026. Primary workspace navigation has four destinations: Home, Scrims, Tournaments and More. Use dedicated creation views and keep secondary controls in the relevant event section. Scrim setup supports pasting slots, spreadsheet import, and explicit roster confirmation before event creation. Match results, standings and posters have distinct organiser-facing entry points. Existing scoring, approval, OCR and sharing rules still apply.
+
+## V7 experimental recognition
+
+The approved V7 release adds optional AI Recognition Beta inside scrim and tournament match screens. Browser drafts stay local by default. An explicit shared-review action sends originals through the existing audited workflow. Manual entry and the approved ranking and publication policies remain authoritative. The running beta must show unresolved evidence and its active inference mode.

@@ -150,3 +150,7 @@ Capture the existing deployment at desktop and mobile sizes before changing the 
 - Three original lobby captures produced 23 name suggestions in the setup wizard. Suggestions remained unconfirmed and no real player names from that check were saved.
 - The measured desktop dashboard had 11 visible main-content links and buttons before the change and 8 after it. Primary navigation changed from eight desktop links and five mobile items to four on both. Scrim setup retained five steps. The flow adds an explicit match selection before editing.
 - The production build, lint, 26 unit tests, 33 hosted API checks and 16 transactional database suites passed. Native PNG file saving and a complete published six-match real scrim were not verified.
+
+## V7 beta release
+
+Approved on 2026-11-28. The release branch adds client-side recognition and an optional handoff to existing audited review. Validate local production build and real browser inference, then verify a Vercel preview before changing the existing production alias. The previous production deployment is the rollback point. Independent competitive validation remains open.

@@ -2,3 +2,4 @@
 coverage
 package-lock.json
 next-env.d.ts
+public/recognition-runtime/v1

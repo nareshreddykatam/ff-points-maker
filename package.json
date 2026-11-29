@@ -20,7 +20,9 @@
     "test:browser": "node scripts/check-browser.mjs",
     "test:browser:demo": "node scripts/check-v2.mjs",
     "test:browser:recognition": "node scripts/check-v3.mjs",
-    "test:browser:signed-in": "node --env-file=.env.local scripts/check-signed-in.mjs"
+    "test:browser:signed-in": "node --env-file=.env.local scripts/check-signed-in.mjs",
+    "prebuild": "node scripts/prepare-recognition-assets.mjs",
+    "predev": "node scripts/prepare-recognition-assets.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -29,6 +31,7 @@
     "fflate": "0.8.3",
     "lucide-react": "1.81.0",
     "next": "16.4.6",
+    "onnxruntime-web": "1.31.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "read-excel-file": "9.3.20",

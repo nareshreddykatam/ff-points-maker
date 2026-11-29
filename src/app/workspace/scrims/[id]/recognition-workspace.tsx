@@ -2,6 +2,7 @@
 
 import { proposeScoreboard } from "@/lib/events/scoreboard-proposals";
 import { LayoutReview } from "./layout-review";
+import { AiRecognitionBeta } from "./ai-recognition-beta";
 import Link from "next/link";
 import { useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -282,6 +283,7 @@ export function RecognitionWorkspace(p: Props) {
     files: File[],
     scans: import("@/lib/events/layout-evidence").ScreenRead[],
     target: number,
+    recognitionModel?: string,
   ) {
     if (!start()) return;
     setStatus("Saving original screenshots to match " + target + "…");
@@ -311,6 +313,7 @@ export function RecognitionWorkspace(p: Props) {
             confidence: 0,
             scoreboard,
             scoreboardBatch,
+            recognitionModel,
             reviewDraft: upload.reviewDraft,
           },
           "ready",
@@ -495,6 +498,25 @@ export function RecognitionWorkspace(p: Props) {
           </p>
         </div>
       </div>
+      {process.env.NEXT_PUBLIC_AI_RECOGNITION_BETA !== "0" && (
+        <details className="settings-disclosure">
+          <summary>
+            AI Recognition <span className="badge">Beta</span>
+          </summary>
+          <div className="mt-3">
+            <AiRecognitionBeta
+              draftKey={p.event + ":" + p.group + ":" + p.match}
+              roster={p.roster}
+              teams={p.eventTeams}
+              points={p.points}
+              multiplier={p.multiplier}
+              onSharedSave={(files, scans, model) =>
+                assignPair(files, scans, p.match, model)
+              }
+            />
+          </div>
+        </details>
+      )}
       <details className="settings-disclosure">
         <summary>Pair screenshots or manage linked rosters</summary>
         <div className="mt-3 space-y-3">

@@ -117,3 +117,7 @@ Migration `20261127114559_universal_result_attestation.sql` adds a deferred veri
 ## V4.1 interface compatibility
 
 The V4.1 interface uses the existing event, group, slot, roster, result, and poster structures. Guided scrim creation resolves each submitted roster to the newly created group's assigned slot and uses the existing roster confirmation RPC. Unconfirmed candidates do not create roster records. V4.1 requires no new migration.
+
+## V7 recognition metadata
+
+No migration is required. Local recognition never calls Supabase. Explicit shared review stores boxed evidence and an optional recognition model string in the existing screenshot recognition extraction JSON. Private screenshot storage, existing RLS, revision auditing and publication RPCs continue to govern shared results.
