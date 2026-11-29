@@ -221,6 +221,8 @@ export function proposeScoreboard(
       const killBox = killEvidence?.box;
       detected.push({
         player: matches[0],
+        groupNumber: group.number,
+        rowIndex: index,
         raw: value.text,
         kills,
         confidence: value.confidence,

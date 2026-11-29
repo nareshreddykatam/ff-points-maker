@@ -74,6 +74,8 @@ export function mergeScreenGroups(
   }
   return Array.from(byNumber, ([number, reads]) => ({
     number,
+    observationCount: reads.length,
+    observedRows: Math.max(0, ...reads.map(({ rows }) => rows.length)),
     players: Array.from({ length: 4 }, (_, index) => ({
       name: mergeFields(
         reads.flatMap(({ rows, sourceIndex }) => {

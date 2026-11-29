@@ -22,6 +22,8 @@ export type Candidate = {
 };
 export type Detection = {
   player: Candidate;
+  groupNumber?: number;
+  rowIndex?: number;
   raw: string;
   kills: number | null;
   confidence: number;

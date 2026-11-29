@@ -14,6 +14,7 @@ import {
   compareBetaRows,
   scoreBetaDraft,
 } from "@/lib/events/beta-scoring";
+import { evaluateProvisionalGroups } from "@/lib/events/provisional-scoring";
 import {
   changeMatchLineup,
   initialLineupConfirmation,
@@ -95,6 +96,25 @@ function hasImageHeader(data: ArrayBuffer, mime: string) {
   );
 }
 
+function rosterCacheSignature(roster: Candidate[]) {
+  const value = JSON.stringify(
+    roster
+      .map((player) => ({
+        id: player.id,
+        teamId: player.teamId,
+        ign: player.ign,
+        aliases: [...(player.aliases ?? [])].sort(),
+        slot: player.slot,
+        substitute: !!player.substitute,
+      }))
+      .sort((a, b) => a.teamId.localeCompare(b.teamId) || a.slot - b.slot),
+  );
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++)
+    hash = Math.imul(hash ^ value.charCodeAt(i), 16777619) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+}
+
 function linked(captures: Capture[], roster: Candidate[]) {
   if (captures.length === 0) return false;
   return captures.every((a, i) =>
@@ -130,14 +150,17 @@ export function AiRecognitionBeta(p: Props) {
   const [lineupConfirmed, setLineupConfirmed] = useState<Record<string, boolean>>(
     () => initialLineupConfirmation(p.teams, p.roster, p.matchLineup),
   );
+  const [lobbyCacheStatus, setLobbyCacheStatus] = useState("");
   const abort = useRef<AbortController | null>(null);
   const selection = useRef(0);
   const fullscreen = useRef<HTMLDialogElement>(null);
   const key = "ff.ai-beta.v1." + p.draftKey;
-  const lobbyKey = key + ".lobby-templates";
-  const roster = p.roster.filter((player) =>
-    lineupSelections[player.teamId]?.includes(player.id),
-  );
+  const rosterScope = p.draftKey.split(":").slice(0, 2).join(":");
+  const rosterSignature = rosterCacheSignature(p.roster);
+  const lobbyKey =
+    "ff.ai-beta.v2.roster." + rosterScope + "." + rosterSignature;
+  const legacyLobbyKey = key + ".lobby-templates";
+  const roster = p.roster;
   const canMerge = linked(captures, roster);
   const selected = canMerge
     ? captures
@@ -148,6 +171,21 @@ export function AiRecognitionBeta(p: Props) {
     mode === "result"
       ? proposeScoreboard([...screens, ...lobbyTemplates], roster)
       : { teams: [], unmatched: [] };
+  const provisionalGroups =
+    mode === "result"
+      ? evaluateProvisionalGroups(
+          groups,
+          proposed.teams,
+          roster,
+          p.teams,
+          p.points,
+          p.multiplier,
+          lineupConfirmed,
+        )
+      : [];
+  const provisionalScores = provisionalGroups.flatMap((result) =>
+    result.provisional ? [result] : [],
+  );
   const automaticEdits =
     mode === "result"
       ? buildAutomaticBetaDraft(
@@ -184,24 +222,63 @@ export function AiRecognitionBeta(p: Props) {
   useEffect(() => {
     let current = true;
     let templates: ScreenRead[] = [];
+    let cacheStatus = "";
     try {
-      const stored = JSON.parse(localStorage.getItem(lobbyKey) ?? "[]");
-      templates = Array.isArray(stored)
-        ? stored.filter(
-            (value): value is ScreenRead =>
-              value?.kind === "lobby" && Array.isArray(value.groups),
-          )
-        : [];
+      const raw =
+        localStorage.getItem(lobbyKey) ??
+        localStorage.getItem(legacyLobbyKey);
+      const stored: unknown = raw ? JSON.parse(raw) : [];
+      const legacy = Array.isArray(stored);
+      const payload =
+        legacy
+          ? { templates: stored as unknown[] }
+          : stored && typeof stored === "object"
+            ? (stored as {
+                rosterSignature?: unknown;
+                templates?: unknown;
+              })
+            : {};
+      templates =
+        (!payload.rosterSignature ||
+          payload.rosterSignature === rosterSignature) &&
+        Array.isArray(payload.templates)
+          ? payload.templates.filter(
+              (value: unknown): value is ScreenRead =>
+                !!value &&
+                typeof value === "object" &&
+                (value as ScreenRead).kind === "lobby" &&
+                Array.isArray((value as ScreenRead).groups),
+            )
+          : [];
+      if (templates.length) {
+        cacheStatus =
+          "Registered roster evidence reused from this browser (" +
+          templates.length +
+          " lobby screenshot(s)).";
+        if (legacy)
+          localStorage.setItem(
+            lobbyKey,
+            JSON.stringify({
+              rosterSignature,
+              templates,
+              savedAt: new Date().toISOString(),
+            }),
+          );
+      }
     } catch {
       templates = [];
+      cacheStatus = "Roster evidence cache could not be read.";
     }
     queueMicrotask(() => {
-      if (current) setLobbyTemplates(templates);
+      if (current) {
+        setLobbyTemplates(templates);
+        setLobbyCacheStatus(cacheStatus);
+      }
     });
     return () => {
       current = false;
     };
-  }, [lobbyKey]);
+  }, [legacyLobbyKey, lobbyKey, rosterSignature]);
 
   useEffect(() => {
     const file = lens ? completedFiles[lens.index] : files[previewIndex];
@@ -351,7 +428,19 @@ export function AiRecognitionBeta(p: Props) {
         const templates = output.map((capture) => capture.screen);
         setLobbyTemplates(templates);
         try {
-          localStorage.setItem(lobbyKey, JSON.stringify(templates));
+          localStorage.setItem(
+            lobbyKey,
+            JSON.stringify({
+              rosterSignature,
+              templates,
+              savedAt: new Date().toISOString(),
+            }),
+          );
+          setLobbyCacheStatus(
+            "Registered roster evidence saved for reuse (" +
+              templates.length +
+              " lobby screenshot(s)).",
+          );
         } catch {
           setStage("Lobby templates could not be saved in this browser.");
         }
@@ -547,6 +636,11 @@ export function AiRecognitionBeta(p: Props) {
             );
           })}
         </div>
+        {lobbyCacheStatus && (
+          <p className="mt-3 text-sm text-slate-300" role="status">
+            {lobbyCacheStatus}
+          </p>
+        )}
       </details>
       <div
         onDragOver={(e) => e.preventDefault()}
@@ -791,8 +885,49 @@ export function AiRecognitionBeta(p: Props) {
             kill fields ·{" "}
             {proposed.teams.reduce((n, t) => n + t.players.length, 0)} proposed
             players · {proposed.teams.length} proposed teams · {scores.length}{" "}
-            scored rows · {unresolved} unresolved · {conflicts} conflicts
+            complete local drafts · {provisionalScores.length} provisional team
+            scores · {unresolved} unresolved · {conflicts} conflicts
           </p>
+          {mode === "result" && provisionalScores.length > 0 && (
+            <section
+              className="rounded-lg border border-amber-700/60 bg-amber-950/20 p-3"
+              aria-label="Provisional team score drafts"
+            >
+              <h3 className="font-bold">Provisional team scores · unverified</h3>
+              <p className="mt-1 text-sm text-amber-100/80">
+                Calculated from complete, non-conflicting kill rows and consistent roster evidence. These drafts are not official and cannot be published from this panel.
+              </p>
+              <ul className="mt-2 divide-y divide-amber-900/60">
+                {provisionalScores.map((result) => (
+                  <li
+                    key={result.placement}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
+                  >
+                    <strong className="mr-auto">
+                      {result.teamName} · Place {result.placement}
+                    </strong>
+                    <span>{result.provisional!.kills} kills</span>
+                    <span>{result.provisional!.total} points</span>
+                    <span className="badge">
+                      {result.provisional!.lineupEvidence.replaceAll("-", " ")}
+                    </span>
+                    {result.provisional!.playerAttribution === "pending" && (
+                      <span className="text-amber-200">
+                        Player attribution pending
+                      </span>
+                    )}
+                    {!!result.warnings.length && (
+                      <span className="text-amber-200">
+                        Review: {result.warnings
+                          .map((warning) => warning.replaceAll("-", " "))
+                          .join("; ")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {mode === "result" && (
             <p className="text-xs">
               {selected.reduce((n, c) => n + c.detectorRows, 0)} neural row
@@ -831,6 +966,11 @@ export function AiRecognitionBeta(p: Props) {
                   {g.number}{" "}
                   {automaticEdits[g.number] && !edits[g.number]
                     ? " · automatic draft"
+                    : ""}{" "}
+                  {provisionalGroups.find(
+                    (result) => result.placement === g.number,
+                  )?.scoreEligible
+                    ? " · provisional score, unverified"
                     : ""}{" "}
                   {team?.name ??
                     proposed.teams.find((t) => t.placement === g.number)
