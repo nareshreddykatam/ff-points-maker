@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { requireSession } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
+import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 
 export default async function PlatformLayout({
   children,
@@ -11,7 +12,9 @@ export default async function PlatformLayout({
   const { data } = await client.rpc("is_platform_admin");
   if (data !== true) notFound();
   return (
-    <div className="min-h-dvh">
+    <div
+      className={isApprovedUiEnabled() ? "approved-ui min-h-dvh" : "min-h-dvh"}
+    >
       <header className="border-b border-slate-800 px-5 py-4 font-black">
         FF Points Maker <span className="text-indigo-300">Platform</span>
       </header>

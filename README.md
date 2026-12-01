@@ -4,6 +4,12 @@ The local application uses the linked Supabase Cloud development project.
 
 ## Application
 
+### Approved UI integration preview
+
+The approved UI addendum is isolated behind `FF_APPROVED_UI_ENABLED`. Leave it unset or `0` to use the existing interface; set it to `1` in the local process environment to preview the updated design tokens and local poster intake shell. The UI feature flag defaults off. The approved UI branch does not deploy or modify the production interface.
+
+Poster upload currently runs only in the browser and is not persisted. The connected database does not yet provide a private organiser-intake queue and mapping review workflow. See `BACKEND_REQUIREMENTS.md` before enabling persisted uploads.
+
 ### Screenshot recognition
 
 Open **Team rosters** to register or import teams. Use the match's roster controls to add a registered team or link an existing event team. Choose the match, upload screenshots, and confirm the detected teams, kills and placements. Tournament submissions still follow the existing approval step. Open **Manual score entry** when the image does not show enough information to score the match.

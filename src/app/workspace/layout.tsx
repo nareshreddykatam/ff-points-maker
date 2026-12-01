@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import { requireSession } from "@/lib/auth/session";
 import { WorkspaceShell } from "./navigation";
+import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 export default async function WorkspaceLayout({
   children,
 }: {
   children: ReactNode;
 }) {
   const { demoRole, sharedWorkspace } = await requireSession();
+  const approvedUi = isApprovedUiEnabled();
   return (
-    <WorkspaceShell demoRole={demoRole === "admin" ? null : demoRole}>
+    <div className={approvedUi ? "approved-ui" : undefined}>
+      <WorkspaceShell demoRole={demoRole === "admin" ? null : demoRole}>
       {sharedWorkspace ? (
         <p className="mb-4 text-xs text-slate-400">
           Shared development workspace. Other visitors can see entries and
@@ -22,6 +25,7 @@ export default async function WorkspaceLayout({
         )
       )}
       {children}
-    </WorkspaceShell>
+      </WorkspaceShell>
+    </div>
   );
 }

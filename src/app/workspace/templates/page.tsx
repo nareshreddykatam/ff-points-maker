@@ -1,5 +1,6 @@
 import { requireSession } from "@/lib/auth/session";
 import { Gallery } from "./gallery";
+import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 
 export default async function Templates() {
   const { client } = await requireSession();
@@ -20,5 +21,11 @@ export default async function Templates() {
         Poster templates are unavailable. Reload to try again.
       </p>
     );
-  return <Gallery templates={templates.data} events={events.data} />;
+  return (
+    <Gallery
+      templates={templates.data}
+      events={events.data}
+      approvedUi={isApprovedUiEnabled()}
+    />
+  );
 }

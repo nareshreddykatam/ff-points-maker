@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { activateVersion, saveTemplate, setTemplateGrant } from "./actions";
 import { RevokeGrant } from "./revoke-grant";
+import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 
 type Template = {
   id: string;
@@ -141,6 +142,54 @@ export default async function Admin({
       <h1 className="text-4xl font-black tracking-tight">
         Platform administration
       </h1>
+      {isApprovedUiEnabled() && (
+        <section
+          id="template-review"
+          className="panel space-y-4"
+          aria-label="Poster template review"
+        >
+          <div>
+            <h2 className="text-xl font-bold">Poster template review</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Review mapping tools are disconnected because no private intake
+              queue or mapping persistence exists.
+            </p>
+          </div>
+          <p
+            role="status"
+            className="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-warn-bg)] p-3 text-sm"
+          >
+            Not connected · No organiser uploads are waiting for review.
+          </p>
+          <fieldset disabled className="grid gap-3 sm:grid-cols-2">
+            <legend className="mb-2 font-semibold">Mapping preview</legend>
+            <label>
+              First data row
+              <input type="number" min="0" placeholder="Not mapped" />
+            </label>
+            <label>
+              Last data row
+              <input type="number" min="0" placeholder="Not mapped" />
+            </label>
+            <label>
+              Table row count
+              <input
+                type="number"
+                min="12"
+                max="100"
+                placeholder="12 or more"
+              />
+            </label>
+            <label>
+              Column mapping
+              <input placeholder="Rank · Team · Kills · Points" />
+            </label>
+          </fieldset>
+          <button className="secondary" disabled>
+            Save mapping
+          </button>
+        </section>
+      )}
       {notice && (
         <p role="status" className="panel">
           {notice === "saved"

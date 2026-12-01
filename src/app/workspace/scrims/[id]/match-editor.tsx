@@ -19,6 +19,8 @@ import {
 } from "@/lib/events/player-entry";
 import { savePlayerResult, stageScreenshot } from "../player-actions";
 
+type PlayerDraft = { id?: string; name: string; kills: string };
+
 export function MatchEditor({
   eventId,
   groupId,
@@ -71,7 +73,9 @@ export function MatchEditor({
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [team, setTeam] = useState<TeamEntry | null>(null);
-  const [players, setPlayers] = useState<PlayerSlot[]>([]);
+  const [players, setPlayers] = useState<PlayerDraft[]>([]);
+  const [entryMode, setEntryMode] = useState<"team" | "player">("player");
+  const [teamKills, setTeamKills] = useState("");
   const [placement, setPlacement] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -104,7 +108,14 @@ export function MatchEditor({
   const taken = results
     .filter((r) => r.team_id !== team?.id)
     .map((r) => r.placement);
-  const kills = players.reduce((sum, row) => sum + row.kills, 0);
+  const playerKillsValid = players.every(
+    (row) => row.kills === "" || /^(0|[1-9][0-9]*)$/.test(row.kills),
+  );
+  const kills = players.reduce(
+    (sum, row) =>
+      sum + (/^(0|[1-9][0-9]*)$/.test(row.kills) ? Number(row.kills) : 0),
+    0,
+  );
   const placementPoints = points[placement - 1] ?? 0;
   const prior = results.find((row) => row.team_id === team?.id);
   const legacy = prior?.players === null && prior.kills !== null;
@@ -116,22 +127,42 @@ export function MatchEditor({
 
   function select(item: TeamEntry) {
     const saved = results.find((r) => r.team_id === item.id);
+    const defaultsForTeam = lineupForTeam(item.id, [], defaults);
+    const hasRoster = defaultsForTeam.some((p) => p.name.trim());
     setTeam(item);
     setPlacement(saved?.placement ?? 0);
     setQuery("");
     setSearching(false);
     setMessage("");
+    setEntryMode(
+      saved?.players === null
+        ? "team"
+        : hasRoster || !!saved?.players?.length
+          ? "player"
+          : "team",
+    );
+    setTeamKills(
+      saved?.players === null && saved.kills !== null
+        ? String(saved.kills)
+        : "",
+    );
+    const savedSlots = saved?.players
+      ? Array.from({ length: 6 }, (_, i) =>
+          saved.players?.find((p) => p.slot === i + 1),
+        )
+      : null;
     setPlayers(
-      saved?.players
-        ? Array.from(
-            { length: 6 },
-            (_, i) =>
-              saved.players?.find((p) => p.slot === i + 1) ?? {
-                name: "",
-                kills: 0,
-              },
-          )
-        : lineupForTeam(item.id, [], defaults),
+      savedSlots
+        ? savedSlots.map((p) => ({
+            id: p?.id,
+            name: p?.name ?? "",
+            kills: p ? String(p.kills) : "",
+          }))
+        : defaultsForTeam.map((p) => ({
+            id: p.id,
+            name: p.name,
+            kills: "",
+          })),
     );
   }
 
@@ -179,27 +210,56 @@ export function MatchEditor({
         setMessage("Choose an unused placement.");
         return;
       }
-      if (
-        players.some(
-          (p) =>
-            !Number.isSafeInteger(p.kills) ||
-            p.kills < 0 ||
-            (p.kills > 0 && !p.name.trim()),
-        )
-      ) {
-        setMessage("Enter a player name with any nonzero kills.");
-        return;
+      let teamTotal: number;
+      let entries: (PlayerSlot & { slot: number })[] | null;
+      if (entryMode === "team") {
+        if (
+          !/^(0|[1-9][0-9]*)$/.test(teamKills) ||
+          !Number.isSafeInteger(Number(teamKills))
+        ) {
+          setMessage(
+            "Enter a whole team kill total. Leave no value guessed or blank.",
+          );
+          return;
+        }
+        teamTotal = Number(teamKills);
+        entries = null;
+      } else {
+        if (
+          !playerKillsValid ||
+          players.some((p) => p.kills === "" && p.name.trim()) ||
+          players.some(
+            (p) =>
+              (p.kills !== "" && !Number.isSafeInteger(Number(p.kills))) ||
+              (Number(p.kills || 0) > 0 && !p.name.trim()),
+          )
+        ) {
+          setMessage(
+            "Enter a whole kill value for each named player, and a name for every nonzero value.",
+          );
+          return;
+        }
+        entries = players
+          .map((p, i) => ({
+            id: p.id,
+            name: p.name.trim(),
+            kills: p.kills === "" ? 0 : Number(p.kills),
+            slot: i + 1,
+          }))
+          .filter((p) => p.name);
+        if (!entries.length) {
+          setMessage("Add player evidence or switch to team total entry.");
+          return;
+        }
+        teamTotal = entries.reduce((sum, p) => sum + p.kills, 0);
       }
-      const entries = players
-        .map((p, i) => ({ ...p, name: p.name.trim(), slot: i + 1 }))
-        .filter((p) => p.name);
       rows = [
         ...results.filter((r) => r.team_id !== team.id),
         {
           team_id: team.id,
           placement,
-          kills: legacy && !entries.length ? prior.kills : kills,
-          players: legacy && !entries.length ? null : entries,
+          kills: teamTotal,
+          players: entries,
         },
       ];
     }
@@ -517,82 +577,139 @@ export function MatchEditor({
                 ))}
               </select>
             </label>
-            <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-bold">Player lineup</legend>
-              {players.map((p, i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-end gap-2"
-                >
-                  <label>
-                    Player {i + 1}
-                    <input
-                      placeholder="Optional name"
-                      maxLength={80}
-                      value={p.name}
-                      onChange={(e) =>
-                        setPlayers((rows) =>
-                          rows.map((v, j) =>
-                            j === i ? { ...v, name: e.target.value } : v,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Kills
-                    <input
-                      aria-label={`Player ${i + 1} kills`}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={1}
-                      value={p.kills}
-                      onChange={(e) =>
-                        setPlayers((rows) =>
-                          rows.map((v, j) =>
-                            j === i
-                              ? { ...v, kills: Number(e.target.value) }
-                              : v,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  {p.id ? (
-                    <button
-                      type="button"
-                      className="secondary px-2 text-xs"
-                      onClick={() =>
-                        setPlayers((rows) =>
-                          rows.map((v, j) =>
-                            j === i ? { name: "", kills: 0 } : v,
-                          ),
-                        )
-                      }
-                    >
-                      Substitute
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-              ))}
-            </fieldset>
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Kill entry mode"
+            >
+              <button
+                type="button"
+                className={entryMode === "team" ? "action" : "secondary"}
+                aria-pressed={entryMode === "team"}
+                onClick={() => setEntryMode("team")}
+              >
+                Team total
+              </button>
+              <button
+                type="button"
+                className={entryMode === "player" ? "action" : "secondary"}
+                aria-pressed={entryMode === "player"}
+                onClick={() => setEntryMode("player")}
+              >
+                Player-wise
+              </button>
+            </div>
+            {entryMode === "player" ? (
+              <fieldset className="grid gap-2">
+                <legend className="mb-2 text-sm font-bold">
+                  Active player lineup
+                </legend>
+                {players.map((p, i) => (
+                  <div
+                    key={i}
+                    className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-end gap-2"
+                  >
+                    <label>
+                      Player {i + 1}
+                      <input
+                        placeholder="Optional name"
+                        maxLength={80}
+                        value={p.name}
+                        onChange={(e) =>
+                          setPlayers((rows) =>
+                            rows.map((v, j) =>
+                              j === i ? { ...v, name: e.target.value } : v,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      Kills
+                      <input
+                        aria-label={`Player ${i + 1} kills`}
+                        type="text"
+                        inputMode="numeric"
+                        value={p.kills}
+                        onChange={(e) =>
+                          setPlayers((rows) =>
+                            rows.map((v, j) =>
+                              j === i ? { ...v, kills: e.target.value } : v,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    {p.id ? (
+                      <button
+                        type="button"
+                        className="secondary px-2 text-xs"
+                        onClick={() =>
+                          setPlayers((rows) =>
+                            rows.map((v, j) =>
+                              j === i ? { name: "", kills: "" } : v,
+                            ),
+                          )
+                        }
+                      >
+                        Substitute
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                  </div>
+                ))}
+              </fieldset>
+            ) : (
+              <label>
+                Team kills
+                <input
+                  aria-label="Team kills"
+                  type="text"
+                  inputMode="numeric"
+                  value={teamKills}
+                  onChange={(e) => setTeamKills(e.target.value)}
+                />
+                <span className="text-sm text-slate-400">
+                  Enter the observed total. Blank values remain missing.
+                </span>
+              </label>
+            )}
             {legacy && (
               <p className="text-sm text-slate-300">
-                This result was recorded before player statistics. The saved
-                team kills are retained unless a lineup is entered.
+                This result was recorded before player statistics. Its team
+                total is retained as a team-total entry unless you switch modes.
               </p>
             )}
             <dl className="grid grid-cols-2 gap-2 rounded-lg bg-slate-950/70 p-3 text-sm sm:grid-cols-4">
               {[
-                ["Team kills", kills],
+                [
+                  "Team kills",
+                  entryMode === "team"
+                    ? teamKills === ""
+                      ? "—"
+                      : teamKills
+                    : kills,
+                ],
                 ["Placement points", placementPoints],
-                ["Kill points", Number((kills * multiplier).toFixed(3))],
+                [
+                  "Kill points",
+                  Number(
+                    (
+                      (entryMode === "team" ? Number(teamKills || 0) : kills) *
+                      multiplier
+                    ).toFixed(3),
+                  ),
+                ],
                 [
                   "Total",
-                  Number((placementPoints + kills * multiplier).toFixed(3)),
+                  Number(
+                    (
+                      placementPoints +
+                      (entryMode === "team" ? Number(teamKills || 0) : kills) *
+                        multiplier
+                    ).toFixed(3),
+                  ),
                 ],
               ].map(([label, value]) => (
                 <div key={label}>
@@ -634,8 +751,10 @@ export function MatchEditor({
                 onClick={() => {
                   setPlacement(0);
                   setPlayers(
-                    Array.from({ length: 6 }, () => ({ name: "", kills: 0 })),
+                    Array.from({ length: 6 }, () => ({ name: "", kills: "" })),
                   );
+                  setTeamKills("");
+                  setEntryMode("player");
                 }}
               >
                 Clear unsaved form

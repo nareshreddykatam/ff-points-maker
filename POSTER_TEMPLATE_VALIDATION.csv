@@ -1,0 +1,2 @@
+asset,dimensions,actual_rows,detected_rows,detection_status,mapping_correct,sample_render,text_overflow,final_status,admin_required,notes
+No organiser image supplied,,,,not run,,,not run,not evaluated,yes,No real template fixture was attached; local shell requires private queue and mapping persistence

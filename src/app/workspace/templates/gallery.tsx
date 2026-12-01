@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Images, Search } from "lucide-react";
+import { LocalTemplateIntake } from "./local-template-intake";
 
 type Template = {
   id: string;
@@ -27,9 +28,11 @@ const categories = [
 export function Gallery({
   templates,
   events,
+  approvedUi,
 }: {
   templates: Template[];
   events: Event[];
+  approvedUi: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("overall");
@@ -47,6 +50,7 @@ export function Gallery({
   );
   return (
     <div className="space-y-5">
+      {approvedUi && <LocalTemplateIntake />}
       <div>
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
           Poster templates
