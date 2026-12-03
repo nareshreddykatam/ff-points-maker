@@ -3,7 +3,7 @@ import { Gallery } from "./gallery";
 import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 
 export default async function Templates() {
-  const { client } = await requireSession();
+  const { client, localUiFixture } = await requireSession();
   const [templates, events] = await Promise.all([
     client
       .from("poster_templates")
@@ -26,6 +26,7 @@ export default async function Templates() {
       templates={templates.data}
       events={events.data}
       approvedUi={isApprovedUiEnabled()}
+      fixtureMode={localUiFixture ?? false}
     />
   );
 }

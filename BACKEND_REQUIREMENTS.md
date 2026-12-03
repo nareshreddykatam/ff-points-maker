@@ -2,6 +2,8 @@
 
 The current database provides private template records, versioning, grants, `poster_payload`, and a platform-admin predicate. It does not provide an organiser upload intake table, review queue, image-to-mapping persistence, or a workflow that links a private uploaded image to the existing poster template system.
 
+The current match-result revision stores one `screenshot_path`. Manual scoring now allows several references in the browser for comparison, but only the selected attached image is associated with the saved revision. Persisting several screenshots per revision requires a private evidence-reference relation with ordering, ownership checks, retention rules, and signed-URL access; that schema change was not part of this UI-only phase.
+
 Before persistent organiser uploads can be enabled:
 
 1. Add a private Storage bucket and policies that scope each original PNG/JPG to its organisation and authorised reviewers.

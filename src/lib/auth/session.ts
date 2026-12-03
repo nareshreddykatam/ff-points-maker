@@ -1,13 +1,37 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { allowsLocalDemo, isDemoRole } from "./demo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { openSharedWorkspace } from "./shared-workspace";
+import { canUseLocalUiFixture } from "./local-ui-fixture-policy";
+import {
+  createLocalUiFixtureClient,
+  localUiFixtureUserId,
+} from "./local-ui-fixture";
 
 export async function requireSession() {
   const request = await headers();
+  if (
+    canUseLocalUiFixture(
+      process.env.NODE_ENV,
+      process.env.FF_LOCAL_UI_FIXTURE,
+      request.get("host"),
+      request.get("x-forwarded-host"),
+    )
+  ) {
+    return {
+      client: createLocalUiFixtureClient() as unknown as SupabaseClient,
+      sharedWorkspace: false as const,
+      userId: localUiFixtureUserId,
+      email: "fixture@example.invalid",
+      demoRole:
+        process.env.FF_LOCAL_UI_FIXTURE_ROLE === "admin" ? "admin" : "owner",
+      localUiFixture: true as const,
+    };
+  }
   if (
     process.env.FF_SHARED_WORKSPACE === "1" &&
     request.get("x-ff-shared-workspace") === "1"
@@ -40,5 +64,6 @@ export async function requireSession() {
     userId,
     email: data.claims.email,
     demoRole: local && isDemoRole(role) ? role : null,
+    localUiFixture: false as const,
   };
 }

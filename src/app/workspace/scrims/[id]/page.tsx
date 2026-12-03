@@ -328,6 +328,31 @@ export default async function Scrim({
                 rows={individual.data ?? []}
               />
             )}
+            <details className="panel" open>
+              <summary className="cursor-pointer font-bold">
+                Manual score entry
+              </summary>
+              <div className="mt-3">
+                <MatchEditor
+                  eventId={id}
+                  groupId={groupId}
+                  match={match}
+                  version={version}
+                  screenshot={extras.screenshot}
+                  object={extras.object}
+                  lineup={extras.lineup}
+                  defaults={extras.defaults}
+                  strictApproval={event.data.strict_approval}
+                  key={`${match}-${version}`}
+                  roster={roster.map((team) => ({
+                    ...team,
+                    logo: extras.logos[team.id],
+                  }))}
+                  points={rules.data.placement}
+                  multiplier={rules.data.kill_multiplier}
+                />
+              </div>
+            </details>
             <RecognitionWorkspace
               key={`${id}-${match}-${version}`}
               event={id}
@@ -370,31 +395,6 @@ export default async function Scrim({
                     : null,
                 }))}
             />
-            <details className="panel">
-              <summary className="cursor-pointer font-bold">
-                Manual score entry
-              </summary>
-              <div className="mt-3">
-                <MatchEditor
-                  eventId={id}
-                  groupId={groupId}
-                  match={match}
-                  version={version}
-                  screenshot={extras.screenshot}
-                  object={extras.object}
-                  lineup={extras.lineup}
-                  defaults={extras.defaults}
-                  strictApproval={event.data.strict_approval}
-                  key={`${match}-${version}`}
-                  roster={roster.map((team) => ({
-                    ...team,
-                    logo: extras.logos[team.id],
-                  }))}
-                  points={rules.data.placement}
-                  multiplier={rules.data.kill_multiplier}
-                />
-              </div>
-            </details>
           </div>
           <details className="panel">
             <summary className="cursor-pointer font-bold">

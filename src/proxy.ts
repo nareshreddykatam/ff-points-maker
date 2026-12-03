@@ -4,11 +4,24 @@ import { readSupabaseConfig } from "@/lib/supabase/config";
 import { allowsLocalDemo, demoCookie, isDemoRole } from "@/lib/auth/demo";
 
 import { sharedWorkspaceRoute } from "@/lib/auth/shared-workspace-policy";
+import { canUseLocalUiFixture } from "@/lib/auth/local-ui-fixture-policy";
 
 export async function proxy(request: NextRequest) {
   request.headers.delete("x-ff-shared-workspace");
   request.headers.delete("x-ff-admin-session");
   request.headers.delete("x-ff-local-demo-role");
+  if (
+    canUseLocalUiFixture(
+      process.env.NODE_ENV,
+      process.env.FF_LOCAL_UI_FIXTURE,
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
+    )
+  ) {
+    const response = NextResponse.next({ request });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   if (
     sharedWorkspaceRoute(
       process.env.FF_SHARED_WORKSPACE,

@@ -20,6 +20,12 @@ import {
 import { savePlayerResult, stageScreenshot } from "../player-actions";
 
 type PlayerDraft = { id?: string; name: string; kills: string };
+type ScreenshotReference = {
+  id: string;
+  url: string;
+  file?: File;
+  object?: string;
+};
 
 export function MatchEditor({
   eventId,
@@ -81,17 +87,27 @@ export function MatchEditor({
   const [message, setMessage] = useState("");
   const [verificationReason, setVerificationReason] = useState("");
   const [review, setReview] = useState(false);
-  const [image, setImage] = useState(screenshot);
-  const [path, setPath] = useState(object);
+  const [references, setReferences] = useState<ScreenshotReference[]>(() =>
+    screenshot
+      ? [{ id: "saved", url: screenshot, object: object ?? undefined }]
+      : [],
+  );
+  const [selectedReference, setSelectedReference] = useState<string | null>(
+    screenshot ? "saved" : null,
+  );
+  const image =
+    references.find((item) => item.id === selectedReference)?.url ?? null;
+  const path =
+    references.find((item) => item.id === selectedReference)?.object ?? null;
   const [uploading, setUploading] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [zoom, setZoom] = useState(100);
-  const local = useRef<string | null>(null);
+  const localUrls = useRef(new Set<string>());
   const viewer = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ distance: number; zoom: number } | null>(null);
   useEffect(
     () => () => {
-      if (local.current) URL.revokeObjectURL(local.current);
+      for (const url of localUrls.current) URL.revokeObjectURL(url);
     },
     [],
   );
@@ -166,40 +182,89 @@ export function MatchEditor({
     );
   }
 
-  async function upload(file?: File) {
-    if (!file) return;
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 10485760
-    ) {
-      setMessage("Choose a PNG, JPEG or WebP image up to 10 MB.");
+  function addReferences(files: File[]) {
+    if (!files.length) return;
+    const valid = files.filter(
+      (file) =>
+        ["image/jpeg", "image/png", "image/webp"].includes(file.type) &&
+        file.size > 0 &&
+        file.size <= 10485760,
+    );
+    if (valid.length !== files.length) {
+      setMessage("Only PNG, JPEG or WebP images up to 10 MB can be added.");
+    }
+    const remaining = Math.max(0, 6 - references.length);
+    const added = valid.slice(0, remaining).map((file) => {
+      const url = URL.createObjectURL(file);
+      localUrls.current.add(url);
+      return { id: crypto.randomUUID(), url, file };
+    });
+    if (valid.length > remaining) {
+      setMessage(
+        "This review supports up to six screenshot references at a time.",
+      );
+    } else if (added.length) {
+      setMessage(
+        "References added locally. Select one and attach it to save as match evidence.",
+      );
+    }
+    if (added.length) {
+      setReferences((current) => [...current, ...added]);
+      setSelectedReference(added[0].id);
+      setExpanded(true);
+      setZoom(100);
+    }
+  }
+
+  async function attachSelectedReference() {
+    if (!selectedReference || uploading) return;
+    const selected = references.find((item) => item.id === selectedReference);
+    if (!selected?.file) {
+      setMessage(
+        "This screenshot is already attached as the saved match evidence.",
+      );
       return;
     }
     setMessage("");
     setUploading(true);
-    setExpanded(true);
-    setZoom(100);
-    const previous = image;
-    if (local.current) URL.revokeObjectURL(local.current);
-    local.current = URL.createObjectURL(file);
-    setImage(local.current);
     const data = new FormData();
-    data.set("screenshot", file);
+    data.set("screenshot", selected.file);
     try {
       const response = await stageScreenshot(eventId, groupId, match, data);
-      if (response.object) setPath(response.object);
-      if (response.url) {
-        setImage(response.url);
-        URL.revokeObjectURL(local.current);
-        local.current = null;
-      } else if (!response.object) setImage(previous);
-      setMessage(response.error ?? "Screenshot saved.");
+      if (response.error) {
+        setMessage(response.error);
+      } else {
+        setReferences((current) =>
+          current.map((item) =>
+            item.id === selected.id
+              ? {
+                  ...item,
+                  url: response.url || item.url,
+                  object: response.object,
+                  file: undefined,
+                }
+              : item,
+          ),
+        );
+        if (response.url && localUrls.current.has(selected.url)) {
+          URL.revokeObjectURL(selected.url);
+          localUrls.current.delete(selected.url);
+        }
+        setMessage(
+          response.error ?? "Selected screenshot attached to this match.",
+        );
+      }
     } catch {
-      setImage(previous);
       setMessage("Upload failed. Try again.");
     } finally {
       setUploading(false);
     }
+  }
+
+  function selectReference(id: string) {
+    setSelectedReference(id);
+    setZoom(100);
+    setExpanded(true);
   }
 
   async function save(next = false, final = false) {
@@ -411,20 +476,54 @@ export function MatchEditor({
           </button>
         </div>
         {expanded && imageView()}
+        {references.length > 0 && (
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Screenshot references"
+          >
+            {references.map((reference, index) => (
+              <button
+                key={reference.id}
+                type="button"
+                className={
+                  selectedReference === reference.id ? "action" : "secondary"
+                }
+                aria-pressed={selectedReference === reference.id}
+                onClick={() => selectReference(reference.id)}
+              >
+                Screenshot {index + 1}
+                {reference.file ? " · local" : " · attached"}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <label className="secondary cursor-pointer">
-            <ImagePlus size={17} />{" "}
-            {image ? "Replace screenshot" : "Upload screenshot"}
+            <ImagePlus size={17} /> Add screenshot references
             <input
               className="sr-only"
               type="file"
+              multiple
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => {
-                void upload(e.target.files?.[0]);
+                addReferences([...(e.target.files ?? [])]);
                 e.currentTarget.value = "";
               }}
             />
           </label>
+          {references.some(
+            (reference) => reference.id === selectedReference && reference.file,
+          ) && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={uploading}
+              onClick={() => void attachSelectedReference()}
+            >
+              Attach selected screenshot
+            </button>
+          )}
           {image && (
             <button
               type="button"

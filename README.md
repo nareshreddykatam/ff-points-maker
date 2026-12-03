@@ -8,6 +8,14 @@ The local application uses the linked Supabase Cloud development project.
 
 The approved UI addendum is isolated behind `FF_APPROVED_UI_ENABLED`. Leave it unset or `0` to use the existing interface; set it to `1` in the local process environment to preview the updated design tokens and local poster intake shell. The UI feature flag defaults off. The approved UI branch does not deploy or modify the production interface.
 
+For browser work without hosted credentials, start the explicitly ephemeral fixture:
+
+```text
+npm run dev:ui-fixture
+```
+
+Open `http://127.0.0.1:3011`. Fixture writes use a temporary JSON file in the operating system temp directory so server components and actions share the same fixture state. The launcher deletes it on shutdown. The fixture never contacts Supabase and displays a local-fixture banner. Its route is guarded by development mode, explicit opt-in, and numeric loopback host checks. To inspect the local admin view only, set `FF_LOCAL_UI_FIXTURE_ROLE=admin` in the shell before starting. Do not enable the fixture flag in production.
+
 Poster upload currently runs only in the browser and is not persisted. The connected database does not yet provide a private organiser-intake queue and mapping review workflow. See `BACKEND_REQUIREMENTS.md` before enabling persisted uploads.
 
 ### Screenshot recognition

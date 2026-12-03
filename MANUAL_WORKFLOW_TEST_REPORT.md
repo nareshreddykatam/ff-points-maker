@@ -1,19 +1,25 @@
 # Manual workflow test report
 
-## Verified by code and static checks
+## Chromium scenario
 
-- Team total and player-wise entry are explicit modes.
-- Text inputs retain the empty string rather than coercing blank to numeric zero.
-- A team total requires an explicit nonnegative integer, including an explicit `0` if zero is intended.
-- Player-wise entry blocks named players with blank kills; requires a name for nonzero kills; accepts a named player's explicit zero.
-- Placement remains constrained to the existing 1–12 option list and placements saved by other teams are disabled. The existing server action remains authoritative.
-- Final match submission retains the current all-participating-teams requirement, reason requirement, and optional screenshot requirement when strict approval is enabled.
-- Template intake only accepts PNG/JPG up to 5 MB, stays browser-local, and sends uncertain layouts to “Setting up”.
-- Rendering helper rejects fewer than 12 mapped rows, overflow, invalid dimensions, and invalid or overlapping mappings.
-- Super Admin continues to pass through the existing role-checked layout; no new API or RLS policy was added.
+Tests ran against the development-only local JSON fixture on `127.0.0.1:3011`; no credentials, hosted auth, Supabase requests, or production data were used.
 
-## Browser verification
+- Created a scrim through the UI with six matches and 12 numbered team slots.
+- Entered results for all 12 teams in Match 1. Blank/invalid team kills were blocked; a negative kill total was rejected with an explicit message. Placement options already used by another team were disabled.
+- The review screen kept submission disabled until all 12 team results were complete and the verification reason contained at least eight characters. The complete local result was submitted.
+- The initial points tie was resolved by the existing raw-kills tiebreak: Fixture Team 02 (4 kills) ranked above Fixture Team 01 (2 kills) at 12 points each.
+- Edited Fixture Team 01 from 2 to 7 kills, saved a draft, reloaded the page, and recovered the saved placement and 7-kill value. The draft was then re-reviewed and submitted as a new revision.
+- Added two local screenshot references, switched between them, opened fullscreen, set zoom to 180%, and attached the selected reference with the existing screenshot action. Additional references are temporary to the editing session; the result revision stores one screenshot path.
+- Manual scoring made zero network requests for Tesseract, ONNX, or WASM assets during screenshot selection and scoring.
 
-Playwright with installed Chromium captured `/login?notice=sign-in` at 360, 390, and 430 CSS pixels. Each response was 200 and `document.documentElement.scrollWidth <= innerWidth`.
+## Template workflow
 
-The end-to-end interactions requested by the addendum—saving a team result, rejecting a duplicate, blocking blank player kills, accepting zero, restoring from storage, uploading and exporting a 12-row PNG, overflow rejection, and unauthorized admin denial—were not executed in an authenticated workspace. This worktree had no `.env.local` or `.env.demo.local`; the previously reported isolated test credentials were deliberately not reused. No database or test-event writes were made.
+- Uploaded synthetic PNG and JPG files through the local intake. Both previews stayed in the browser; uncertain geometry remained in “Setting up” and did not produce a Ready template.
+- Generated a 12-row 1200 × 1000 PNG and verified the downloaded file (133,664 bytes, valid PNG signature).
+- Confirmed expected rejection for an 11-row capacity, deliberately overflowing text, and overlapping/invalid column mappings.
+
+## Responsive browser coverage
+
+Playwright/Chromium captured the 12 application screens at 360, 390, and 430 px (36 screenshots) plus two poster examples at 390 and 1280 px. A 48-case sweep across the 12 owner-workspace routes at 360, 390, 430, and 1280 px returned HTTP 200 with no horizontal overflow; the separately protected `/admin` screen passed the same four widths using the explicit local admin fixture role.
+
+The local personal-scrim fixture does not expose organization settings, so second-organiser approval could not be exercised end to end. Its existing server-side check and independent approval path were not changed. The Super Admin queue and template intake are still disconnected from a persistent backend by design; see `BACKEND_REQUIREMENTS.md`.

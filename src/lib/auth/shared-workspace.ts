@@ -67,5 +67,6 @@ export async function openSharedWorkspace() {
     email: undefined,
     demoRole: null,
     sharedWorkspace: true as const,
+    localUiFixture: false as const,
   };
 }

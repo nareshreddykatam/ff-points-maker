@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Images, Search } from "lucide-react";
 import { LocalTemplateIntake } from "./local-template-intake";
+import { LocalPosterSandbox } from "./local-poster-sandbox";
 
 type Template = {
   id: string;
@@ -29,10 +30,12 @@ export function Gallery({
   templates,
   events,
   approvedUi,
+  fixtureMode,
 }: {
   templates: Template[];
   events: Event[];
   approvedUi: boolean;
+  fixtureMode: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("overall");
@@ -51,6 +54,7 @@ export function Gallery({
   return (
     <div className="space-y-5">
       {approvedUi && <LocalTemplateIntake />}
+      {approvedUi && fixtureMode && <LocalPosterSandbox />}
       <div>
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
           Poster templates

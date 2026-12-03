@@ -2,20 +2,24 @@
 
 ## Automated checks
 
-Final results after the test import fix:
+- TypeScript compiler API: 0 diagnostics across 126 project files.
+- ESLint API: 144 files, 0 errors, 0 warnings.
+- Prettier: all 15 changed source/documentation files passed formatting checks.
+- Node test runner: 56 passed, 0 failed across 19 test files.
+- Next.js production build API: completed successfully.
 
-- TypeScript: passed (`tsc --noEmit`).
-- ESLint: passed with no warnings.
-- Prettier check: passed for all changed source and report files.
-- Node test suite: 55 passed, 0 failed.
-- Production build: passed; Next.js compiled, typechecked, and generated all 17 static pages.
+The normal `npm` shell launcher could not start the installed system Node executable in this Codex shell, which exited on a CSPRNG assertion. Checks were run through the working embedded Node runtime instead. The Next build initially inherited the embedded runtime's `--eval` argument; clearing that worker-only argument allowed the build to complete. No build output is represented as a deployment.
 
-Existing scoring, lineup, review-transfer, recognition, and authentication tests are included in the suite. No recognition algorithm, database, or production configuration was changed.
+## Playwright/Chromium
 
-## Browser
+- Local fixture flow: created a six-match, 12-team scrim, completed and submitted a 12-team match, exercised invalid values and submission gates, edited and recovered a saved result, and checked points/tiebreak order.
+- Manual screenshot review: two local references switched; fullscreen and 180% zoom worked; selected evidence attached. No OCR/model assets loaded during manual scoring.
+- Template intake and poster output: PNG/JPG intake stayed local; full 12-row PNG rendered and downloaded; low capacity, text overflow, and invalid mapping were rejected.
+- Responsive sweep: 12 owner-workspace routes at 360, 390, 430, and 1280 px, plus `/admin` at those four widths. All responses were HTTP 200 with 0 horizontal overflows; `/admin` used the explicit local admin fixture role.
+- Screenshots: 36 route screenshots at 360/390/430 px and four poster example screenshots at 390/1280 px are in `C:\Users\Naresh Reddy\Downloads\FF Points Maker - UI Review\screenshots\phase2`.
 
-Chromium login-page responsive smoke: 3 widths, 3 HTTP 200 responses, 0 horizontal overflows. Authenticated page and interaction coverage remains pending due to the missing isolated development-session configuration.
+No database, RLS, production, or external service was changed. Persistent admin queue operations and the two-person approval path remain unverified because their required backend records and separate local approver session are not available in the fixture; see `MANUAL_WORKFLOW_TEST_REPORT.md`.
 
-## Build and formatting
+## Release state
 
-Production build passed. No deployment or production preview was created.
+The changes remain local on `codex/ui-integration`. No push, preview deployment, or production deployment was attempted.

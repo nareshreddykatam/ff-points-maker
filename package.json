@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "dev:ui-fixture": "node scripts/start-ui-fixture.mjs",
     "dev:demo": "node scripts/start-demo.mjs",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
