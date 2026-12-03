@@ -44,7 +44,9 @@ export async function createTournament(form: FormData) {
     multiplier,
     rounds,
   });
-  redirect(error ? base + "?notice=failed" : `${base}/${data}`);
+  if (error || typeof data !== "string" || !uuidPattern.test(data))
+    redirect(base + "?notice=failed");
+  redirect(`${base}/${data}`);
 }
 
 export async function uploadTournamentLogo(id: string, form: FormData) {

@@ -13,14 +13,14 @@ create index poster_templates_owner_idx on public.poster_templates(owner_organis
 create function public.can_manage_organiser_template(target uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
-  select auth.uid() is not null and exists (
+  select auth.uid() is not null and private.demo_role(auth.uid()) is null and not private.is_shared_workspace_identity(auth.uid()) and exists (
     select from public.poster_templates t
     where t.id=target and t.owner_organisation_id is not null
       and (public.owns_organisation(t.owner_organisation_id) or exists (
         select from public.organisation_members m
         join public.member_permissions p on p.organisation_id=m.organisation_id and p.user_id=m.user_id
         where m.organisation_id=t.owner_organisation_id and m.user_id=auth.uid()
-          and p.permission in ('manage_events','download_tables')
+          and p.permission='manage_events'
       ))
   );
 $$;
@@ -32,7 +32,7 @@ using (owner_organisation_id is not null and public.can_manage_organiser_templat
 create policy template_owner_version_read on public.poster_template_versions for select to authenticated
 using (public.can_manage_organiser_template(template_id));
 create policy template_admin_review_read on public.poster_templates for select to authenticated
-using (public.is_platform_admin());
+using (owner_organisation_id is not null and public.is_explicit_template_admin());
 
 create policy template_asset_owner_read on storage.objects for select to authenticated using (
   bucket_id='restricted-template-assets'
@@ -49,11 +49,9 @@ create or replace function public.can_use_poster_template(target uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
  select auth.uid() is not null and exists (
-  select from public.poster_templates t where t.id=target and t.published and (
-   t.visibility='public'
-   or exists(select from public.poster_template_grants g where g.template_id=t.id and g.user_id=auth.uid())
-   or (t.owner_organisation_id is not null and public.can_manage_organiser_template(t.id))
-  )
+  select from public.poster_templates t where t.id=target and t.published and ((t.owner_organisation_id is not null and t.review_status='approved' and public.can_manage_organiser_template(t.id)) or (t.owner_organisation_id is null and (private.demo_role(auth.uid()) is not null or not exists(select from private.demo_templates d where d.template_id=t.id)) and (
+   t.visibility='public' or exists(select from public.poster_template_grants g where g.template_id=t.id and g.user_id=auth.uid())
+  )))
  );
 $$;
 
@@ -62,12 +60,12 @@ returns uuid language plpgsql security definer set search_path=''
 as $$
 declare result uuid:=gen_random_uuid(); actor uuid:=auth.uid();
 begin
- if actor is null or not (
+ if actor is null or private.demo_role(actor) is not null or private.is_shared_workspace_identity(actor) or not (
    public.owns_organisation(target_organisation) or exists (
      select from public.organisation_members m
      join public.member_permissions p on p.organisation_id=m.organisation_id and p.user_id=m.user_id
      where m.organisation_id=target_organisation and m.user_id=actor
-       and p.permission in ('manage_events','download_tables')
+       and p.permission='manage_events'
    )
  ) then raise insufficient_privilege; end if;
  if char_length(btrim(template_name)) not between 1 and 80
@@ -86,7 +84,7 @@ end; $$;
 create function public.submit_organiser_template(target uuid, object_path text)
 returns void language plpgsql security definer set search_path=''
 as $$
-declare item public.poster_templates;
+declare item public.poster_templates; next_version integer;
 begin
  if not public.can_manage_organiser_template(target) then raise insufficient_privilege; end if;
  select * into item from public.poster_templates where id=target for update;
@@ -94,10 +92,11 @@ begin
    or split_part(object_path,'/',2)<>'template'
    or not exists(select from storage.objects where bucket_id='restricted-template-assets' and name=object_path)
  then raise exception 'Private template image is unavailable'; end if;
- update public.poster_template_versions
- set design=jsonb_set(design,'{template_path}',to_jsonb(object_path),true)
- where template_id=target and version=item.version;
- update public.poster_templates set review_status='pending_review' where id=target;
+ select max(version)+1 into next_version from public.poster_template_versions where template_id=target;
+ insert into public.poster_template_versions(template_id,version,design)
+ select target,next_version,(design-'mapping'-'mapping_reviewed') || jsonb_build_object('template_path',object_path)
+ from public.poster_template_versions where template_id=target and version=item.version;
+ update public.poster_templates set version=next_version,published=false,review_status='pending_review' where id=target;
  insert into public.audit_events(organisation_id,actor_id,action,detail)
  values(item.owner_organisation_id,auth.uid(),'poster_template_submitted',jsonb_build_object('template_id',target));
 end; $$;
@@ -108,7 +107,7 @@ create function public.review_organiser_template(
 as $$
 declare item public.poster_templates; revision integer; template_path text;
 begin
- if not public.is_platform_admin() then raise insufficient_privilege; end if;
+ if not public.is_explicit_template_admin() then raise insufficient_privilege; end if;
  if decision not in ('pending_review','approved','rejected')
    or char_length(btrim(template_name)) not between 1 and 80
    or template_category not in ('overall','match','slots','players','qualification','certificate')
@@ -117,17 +116,17 @@ begin
  select * into item from public.poster_templates where id=target for update;
  if not found or item.owner_organisation_id is null then raise exception 'Organiser template unavailable'; end if;
  template_path:=definition->>'template_path';
- if template_path is null or split_part(template_path,'/',1)<>target::text
+ if template_path is distinct from (select design->>'template_path' from public.poster_template_versions where template_id=target and version=item.version) or template_path is null or split_part(template_path,'/',1)<>target::text
    or split_part(template_path,'/',2)<>'template'
    or not exists(select from storage.objects where bucket_id='restricted-template-assets' and name=template_path)
  then raise exception 'Private template image is unavailable'; end if;
- if decision='approved' and (
+ if decision='approved' and coalesce((
    jsonb_typeof(definition->'mapping')<>'object'
    or (definition->'mapping'->>'schemaVersion')<>'2'
    or jsonb_typeof(definition->'mapping'->'text')<>'array'
    or jsonb_array_length(definition->'mapping'->'text')=0
-   or definition->>'mapping_reviewed'<>'true'
- ) then raise exception 'A reviewed, non-empty v2 mapping is required'; end if;
+   or (definition->'mapping_reviewed') is distinct from 'true'::jsonb
+ ),true) then raise exception 'A reviewed, non-empty v2 mapping is required'; end if;
  select coalesce(max(version),0)+1 into revision from public.poster_template_versions where template_id=target;
  insert into public.poster_template_versions(template_id,version,design) values(target,revision,definition);
  update public.poster_templates set name=btrim(template_name),category=template_category,version=revision,
@@ -144,5 +143,73 @@ revoke all on function public.create_organiser_template(uuid,text,text),
 grant execute on function public.create_organiser_template(uuid,text,text),
   public.submit_organiser_template(uuid,text),
   public.review_organiser_template(uuid,text,text,jsonb,text) to authenticated;
+
+create or replace function public.activate_template_version(target uuid,target_version integer)
+returns void language plpgsql security definer set search_path=''
+as $$
+begin
+ if exists(select from public.poster_templates where id=target and owner_organisation_id is not null) then raise insufficient_privilege; end if;
+ if not public.is_platform_admin() or not private.template_admin_scope(target) then raise insufficient_privilege; end if;
+ if not exists(select from public.poster_template_versions where template_id=target and version=target_version) then raise exception 'Template version unavailable'; end if;
+ update public.poster_templates set version=target_version where id=target;
+ insert into public.platform_audit_events(actor_id,template_id,action,detail) values(auth.uid(),target,'template_version_activated',jsonb_build_object('version',target_version));
+end; $$;
+
+create or replace function public.set_platform_template_grant(target uuid,recipient text,allow_use boolean)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare account uuid;
+begin
+ if exists(select from public.poster_templates where id=target and owner_organisation_id is not null) then raise insufficient_privilege; end if;
+ if not public.is_platform_admin() or not private.template_admin_scope(target) then raise insufficient_privilege; end if;
+ if allow_use is null or not exists(select from public.poster_templates where id=target) then raise exception 'Template unavailable'; end if;
+ select id into account from auth.users where lower(email)=lower(btrim(recipient)) and email_confirmed_at is not null;
+ if account is null or (private.demo_role(auth.uid()) is null) <> (private.demo_role(account) is null) then raise exception 'Verified account unavailable'; end if;
+ if allow_use then
+  insert into public.poster_template_grants(template_id,user_id) values(target,account) on conflict do nothing;
+ else
+  delete from public.poster_template_grants where template_id=target and user_id=account;
+ end if;
+ insert into public.platform_audit_events(actor_id,template_id,action,detail)
+ values(auth.uid(),target,case when allow_use then 'template_access_granted' else 'template_access_revoked' end,jsonb_build_object('user_id',account));
+end; $$;
+
+create or replace function public.save_platform_template(target uuid,title text,access_level text,visible boolean,definition jsonb)
+returns uuid language plpgsql security definer set search_path=''
+as $$
+declare item public.poster_templates; result uuid; revision integer; asset text; previous jsonb;
+begin
+ if exists(select from public.poster_templates where id=target and owner_organisation_id is not null) then raise insufficient_privilege; end if;
+ if not public.is_platform_admin() then raise insufficient_privilege; end if;
+ if coalesce(char_length(btrim(title)),0) not between 1 and 80 or access_level is null or access_level not in ('public','restricted')
+  or visible is null or definition is null or jsonb_typeof(definition)<>'object'
+  or not coalesce(definition->>'style' in ('competitive','minimal','cinematic'),false)
+  or not coalesce(definition->>'font' in ('system-ui','Georgia'),false)
+  or not coalesce((definition->>'accent') ~ '^#[0-9A-Fa-f]{6}$' and (definition->>'background') ~ '^#[0-9A-Fa-f]{6}$' and (definition->>'text') ~ '^#[0-9A-Fa-f]{6}$',false)
+ then raise exception 'Invalid template design'; end if;
+ if target is not null and not private.template_admin_scope(target) then raise insufficient_privilege; end if;
+ if target is null then
+  result:=gen_random_uuid(); revision:=1;
+  insert into public.poster_templates(id,slug,name,visibility,published) values(result,'custom-'||result::text,btrim(title),access_level,visible);
+   if private.demo_role(auth.uid())='admin' then insert into private.demo_templates values(result); end if;
+ else
+  select * into item from public.poster_templates where id=target for update;
+  if not found then raise exception 'Template unavailable'; end if;
+  result:=item.id;revision:=item.version;
+  select design into previous from public.poster_template_versions where template_id=result and version=revision;
+  if previous is distinct from definition then
+   select max(version)+1 into revision from public.poster_template_versions where template_id=result;
+  end if;
+  update public.poster_templates set name=btrim(title),visibility=access_level,published=visible,version=revision where id=result;
+ end if;
+ foreach asset in array array[definition->>'background_path',definition->>'sponsor_path'] loop
+  if asset is not null and (split_part(asset,'/',1)<>result::text or not exists(
+   select from storage.objects where bucket_id='restricted-template-assets' and name=asset
+  )) then raise exception 'Template asset is outside this template'; end if;
+ end loop;
+ if previous is distinct from definition then insert into public.poster_template_versions(template_id,version,design) values(result,revision,definition); end if;
+ insert into public.platform_audit_events(actor_id,template_id,action,detail) values(auth.uid(),result,'template_saved',jsonb_build_object('version',revision,'published',visible,'visibility',access_level));
+ return result;
+end; $$;
 
 commit;

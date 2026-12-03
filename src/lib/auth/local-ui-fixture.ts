@@ -14,9 +14,14 @@ type FixtureEvent = {
   published_at: string | null;
   owner_id: string;
   organisation_id: null;
+  registered_slots?: number;
+  ends_on?: string | null;
   strict_approval: boolean;
 };
 type FixtureGroup = {
+  round_id?: string;
+  qualifiers?: number;
+  capacity?: number;
   id: string;
   event_id: string;
   match_count: number;
@@ -36,6 +41,12 @@ type FixtureRow = {
   players: { id?: string; name: string; kills: number; slot: number }[] | null;
 };
 type FixtureState = {
+  tournament_rounds?: {
+    id: string;
+    event_id: string;
+    ordinal: number;
+    name: string;
+  }[];
   events: FixtureEvent[];
   groups: FixtureGroup[];
   teams: FixtureTeam[];
@@ -400,7 +411,8 @@ class FixtureQuery implements PromiseLike<{ data: any; error: any }> {
         event_groups: db.groups
           .filter((g) => g.event_id === event.id)
           .map((g) => ({ ...g, event_groups: undefined })),
-        tournament_rounds: [],
+        tournament_rounds:
+          db.tournament_rounds?.filter((r) => r.event_id === event.id) ?? [],
         event_teams: db.teams.filter((t) => t.event_id === event.id && t.active)
           .length
           ? [
@@ -411,9 +423,9 @@ class FixtureQuery implements PromiseLike<{ data: any; error: any }> {
               },
             ]
           : [],
-        registered_slots: db.teams.filter(
-          (t) => t.event_id === event.id && t.active,
-        ).length,
+        registered_slots:
+          event.registered_slots ??
+          db.teams.filter((t) => t.event_id === event.id && t.active).length,
       }));
     if (this.table === "event_groups")
       return rows.map((group: FixtureGroup) => ({
@@ -565,8 +577,101 @@ function saveRows(
 
 async function rpc(name: string, args: any) {
   const db = state();
+  if (name === "create_tournament_plan") {
+    if (
+      args.target_org ||
+      !Array.isArray(args.rounds) ||
+      args.rounds.length > 50 ||
+      !Number.isInteger(args.slots) ||
+      args.slots < 1 ||
+      args.rounds.some(
+        (r: any) =>
+          !r.name?.trim() ||
+          ![r.groups, r.capacity, r.matches, r.qualifiers].every(
+            Number.isInteger,
+          ) ||
+          r.groups < 1 ||
+          r.groups > 500 ||
+          r.capacity < 1 ||
+          r.capacity > 12 ||
+          r.matches < 1 ||
+          r.qualifiers < 0 ||
+          r.qualifiers > r.capacity,
+      )
+    )
+      return err("Invalid local tournament plan.");
+    const id = crypto.randomUUID();
+    db.events.push({
+      id,
+      name: args.event_name,
+      kind: "tournament",
+      event_date: args.starts_on,
+      ends_on: args.ends,
+      registered_slots: args.slots,
+      published_at: null,
+      owner_id: localUiFixtureUserId,
+      organisation_id: null,
+      strict_approval: false,
+    });
+    db.scoring.set(id, {
+      placement: args.points,
+      multiplier: Number(args.multiplier),
+    });
+    db.tournament_rounds ??= [];
+    for (const [index, round] of args.rounds.entries()) {
+      const roundId = crypto.randomUUID();
+      db.tournament_rounds.push({
+        id: roundId,
+        event_id: id,
+        ordinal: index + 1,
+        name: round.name,
+      });
+      for (let n = 1; n <= round.groups; n++)
+        db.groups.push({
+          id: crypto.randomUUID(),
+          event_id: id,
+          round_id: roundId,
+          name: "Group " + n,
+          capacity: round.capacity,
+          match_count: round.matches,
+          qualifiers: round.qualifiers,
+        });
+    }
+    persist(db);
+    return ok(id);
+  }
   if (name === "create_scrim" || name === "create_org_scrim")
     return ok(makeEvent(args));
+  if (name === "tournament_slot_export") {
+    const rounds = (db.tournament_rounds ?? [])
+      .filter((round) => round.event_id === args.target)
+      .sort((a, b) => a.ordinal - b.ordinal);
+    return ok(
+      rounds.flatMap((round) =>
+        db.groups
+          .filter((group) => group.round_id === round.id)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .flatMap((group) =>
+            db.assignments
+              .filter((slot) => slot.group_id === group.id)
+              .sort((a, b) => a.slot - b.slot)
+              .flatMap((slot) => {
+                const team = db.teams.find((item) => item.id === slot.team_id);
+                return team
+                  ? [
+                      {
+                        round_name: round.name,
+                        group_name: group.name,
+                        slot: slot.slot,
+                        team_name: team.name,
+                      },
+                    ]
+                  : [];
+              }),
+          ),
+      ),
+    );
+  }
   if (name === "group_progress")
     return ok(
       db.groups
