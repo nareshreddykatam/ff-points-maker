@@ -1,0 +1,13 @@
+template,detector_v1,detector_rows,detector_columns,mapping_v2_layout,explicit_sample_render,team_positions_covered,semantic_issues,ready_status
+organiser_01_per_match,needs_admin,,,table,success,12,"Match, Place, Kills semantics need organiser/admin confirmation",not_ready
+organiser_02_t2_slots,needs_admin,,,slot_list,success,12,"Slot-to-row ordering and optional team logo assignment need owner confirmation",not_ready
+organiser_03_generic_certificate,needs_admin,,,certificate,success,1,"Award meaning and whether banner is team name need confirmation",not_ready
+organiser_04_overall_podium,needs_admin,,,,not_run,0,"Mapping not created; layout is podium plus lower table",not_ready
+organiser_05_overall_podium,needs_admin,,,podium_table,success,12,"Match, Place, Kills and Booyah semantics need confirmation",not_ready
+organiser_06_winners_rank_certificate,needs_admin,,,,not_run,0,"Winner's Rank is preprinted; dynamic team identity/logo field unclear",not_ready
+organiser_07_participation_certificate,needs_admin,,,,not_run,0,"Team identity field and participation wording need confirmation",not_ready
+organiser_08_per_match_table,needs_admin,,,,not_run,0,"Mapping not created; score column semantics need confirmation",not_ready
+organiser_09_podium_certificate,needs_admin,,,,not_run,0,"Podium achievement wording and dynamic team identity need confirmation",not_ready
+organiser_10_paid_slots,needs_admin,,,slot_list,success,12,"Slot-to-row ordering and optional team logo assignment need owner confirmation",not_ready
+generated_crimson_standings,needs_admin,,,table,success,12,"Place and Kills header meanings need confirmation; ranks left preprinted",not_ready
+generated_electric_blue_podium,needs_admin,,,podium_table,success,12,"PP and KP mapped separately; Booyah meaning and optional logo use need confirmation",not_ready

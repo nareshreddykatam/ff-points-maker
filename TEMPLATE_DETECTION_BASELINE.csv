@@ -1,0 +1,13 @@
+template,provenance,width_px,height_px,observed_layout,actual_repeating_rows,total_team_positions,detector_status,detected_repeating_rows,detected_columns,detector_reason
+organiser_01_per_match,organiser,2171,2171,12-row standings table,12,12,needs_admin,,,No stable 12-row boundary sequence was found.
+organiser_02_t2_slots,organiser,2000,2000,4 columns by 3 rows of slots,0,12,needs_admin,,,Fewer than 12 visible row intervals were found.
+organiser_03_generic_certificate,organiser,2000,2000,Single certificate with image and name areas,0,1,needs_admin,,,Fewer than 12 visible row intervals were found.
+organiser_04_overall_podium,organiser,2000,2000,Three podium cards plus 9 lower-table rows,9,12,needs_admin,,,No stable 12-row boundary sequence was found.
+organiser_05_overall_podium,organiser,2000,2000,Three podium cards plus 9 lower-table rows,9,12,needs_admin,,,No stable 12-row boundary sequence was found.
+organiser_06_winners_rank_certificate,organiser,2000,2000,Single winner certificate with fixed Winner's Rank text,0,1,needs_admin,,,Fewer than 12 visible row intervals were found.
+organiser_07_participation_certificate,organiser,2000,2000,Single participation certificate with fixed achievement text,0,1,needs_admin,,,Fewer than 12 visible row intervals were found.
+organiser_08_per_match_table,organiser,2000,2000,12-row standings table,12,12,needs_admin,,,No stable 12-row boundary sequence was found.
+organiser_09_podium_certificate,organiser,2000,2000,Single podium certificate with fixed achievement text,0,1,needs_admin,,,Fewer than 12 visible row intervals were found.
+organiser_10_paid_slots,organiser,2000,2000,4 columns by 3 rows of slots,0,12,needs_admin,,,Fewer than 12 visible row intervals were found.
+generated_crimson_standings,generated,1254,1254,12-row standings table with preprinted ranks,12,12,needs_admin,,,No stable 12-row boundary sequence was found.
+generated_electric_blue_podium,generated,1254,1254,3 podium names plus 9 lower-table rows,9,12,needs_admin,,,No stable 12-row boundary sequence was found.

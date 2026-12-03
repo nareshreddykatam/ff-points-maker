@@ -87,6 +87,13 @@ export default async function Poster({
     );
     data = {
       ...raw,
+      rows:
+        kind === "slots"
+          ? raw.rows.map((row: PosterData["rows"][number]) => ({
+              ...row,
+              slot_number: row.rank,
+            }))
+          : raw.rows,
       logos,
       backgroundUrl: await sign(
         raw.design.background_path,
@@ -94,6 +101,10 @@ export default async function Poster({
       ),
       sponsorUrl: await sign(
         raw.design.sponsor_path,
+        "restricted-template-assets",
+      ),
+      templateUrl: await sign(
+        raw.design.template_path,
         "restricted-template-assets",
       ),
     };

@@ -1,11 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  isPosterMappingV2,
+  renderPosterV2,
+  type PosterMappingV2,
+} from "@/lib/posters/mapping-v2";
 
 export type PosterRow = {
   rank: number;
+  slot_number?: number;
   team_id: string;
   team_name: string;
+  matches_played?: number;
+  raw_kills?: number;
   context?: string;
   booyahs?: number;
   placement_points?: number;
@@ -21,10 +29,11 @@ export type PosterData = {
   match?: number;
   rows: PosterRow[];
   version: number;
-  design: Record<string, string>;
+  design: Record<string, unknown>;
   logos: Record<string, string>;
   backgroundUrl?: string;
   sponsorUrl?: string;
+  templateUrl?: string;
 };
 
 const dimensions = {
@@ -53,15 +62,152 @@ async function loadImage(url?: string) {
   }
 }
 
-export function PosterCanvas({
-  data,
-  kind,
-  downloadTarget,
-}: {
+type PosterCanvasProps = {
   data: PosterData;
   kind: string;
   downloadTarget?: { event: string; template: string };
-}) {
+};
+
+export function PosterCanvas(props: PosterCanvasProps) {
+  const mapping = props.data.design.mapping;
+  if (isPosterMappingV2(mapping))
+    return <MappedPosterCanvas {...props} mapping={mapping} />;
+  return <LegacyPosterCanvas {...props} />;
+}
+
+function MappedPosterCanvas({
+  data,
+  kind,
+  downloadTarget,
+  mapping,
+}: PosterCanvasProps & { mapping: PosterMappingV2 }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [completeKey, setCompleteKey] = useState("");
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(
+    null,
+  );
+  const renderKey = `${data.version}|${data.templateUrl ?? "missing"}|${JSON.stringify(mapping)}`;
+  useEffect(() => {
+    let aborted = false;
+    if (!data.templateUrl)
+      return () => {
+        aborted = true;
+      };
+    void renderPosterV2(
+      data.templateUrl,
+      mapping,
+      data as PosterData & { rows: (PosterRow & Record<string, unknown>)[] },
+    )
+      .then(async (output) => {
+        if (aborted) return;
+        const bitmap = await createImageBitmap(output);
+        const target = canvas.current;
+        if (target) {
+          target.width = bitmap.width;
+          target.height = bitmap.height;
+          const context = target.getContext("2d");
+          if (context) context.drawImage(bitmap, 0, 0);
+        }
+        bitmap.close();
+        setBlob(output);
+        setCompleteKey(renderKey);
+        setFailed(null);
+      })
+      .catch((reason: unknown) => {
+        if (!aborted)
+          setFailed({
+            key: renderKey,
+            message:
+              reason instanceof Error
+                ? reason.message
+                : "Poster rendering failed.",
+          });
+      });
+    return () => {
+      aborted = true;
+    };
+  }, [data, mapping, renderKey]);
+  const filename = `${data.event_name}-${kind}-custom.png`
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase()
+    .slice(0, 110);
+  function preview() {
+    if (!blob || completeKey !== renderKey) return;
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+  }
+  function download() {
+    const image = canvas.current;
+    if (!blob || !image || completeKey !== renderKey) return;
+    if (downloadTarget) {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = `/workspace/posters/${downloadTarget.event}/download`;
+      form.enctype = "multipart/form-data";
+      for (const [name, value] of Object.entries({
+        template: downloadTarget.template,
+        filename,
+        image: image.toDataURL("image/png"),
+      })) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.append(input);
+      }
+      document.body.append(form);
+      form.submit();
+      form.remove();
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  return (
+    <section className="panel grid gap-4">
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="action"
+          disabled={completeKey !== renderKey}
+          onClick={download}
+        >
+          Download PNG
+        </button>
+        <button
+          className="secondary"
+          disabled={completeKey !== renderKey}
+          onClick={preview}
+        >
+          Open image preview
+        </button>
+      </div>
+      {!data.templateUrl && (
+        <p role="alert">This mapping has no private source template image.</p>
+      )}
+      {failed?.key === renderKey && <p role="alert">{failed.message}</p>}
+      {data.rows.length ? (
+        <canvas
+          ref={canvas}
+          className="mx-auto max-h-[76vh] max-w-full object-contain"
+          role="img"
+          aria-label="Custom mapped poster preview"
+        />
+      ) : (
+        <p>No result rows are available for this poster.</p>
+      )}
+    </section>
+  );
+}
+
+function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState<Blob | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -86,7 +232,9 @@ export function PosterCanvas({
   const [page, setPage] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [accent, setAccent] = useState(data.design.accent ?? "#bef264");
+  const [accent, setAccent] = useState(
+    typeof data.design.accent === "string" ? data.design.accent : "#bef264",
+  );
   const pageSize =
     orientation === "landscape" ? 12 : orientation === "square" ? 16 : 22;
   const pageCount = Math.max(1, Math.ceil(data.rows.length / pageSize));
@@ -112,8 +260,12 @@ export function PosterCanvas({
       element.height = height;
       const pad = Math.round(width * 0.06);
       const font = data.design.font === "Georgia" ? "Georgia" : "system-ui";
-      const fg = data.design.text ?? "#f4f8f0";
-      const bgColor = data.design.background ?? "#111713";
+      const fg =
+        typeof data.design.text === "string" ? data.design.text : "#f4f8f0";
+      const bgColor =
+        typeof data.design.background === "string"
+          ? data.design.background
+          : "#111713";
       const fill = (
         color: string,
         x: number,

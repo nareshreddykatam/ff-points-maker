@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth/session";
 import { activateVersion, saveTemplate, setTemplateGrant } from "./actions";
 import { RevokeGrant } from "./revoke-grant";
 import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
+import { TemplateMappingEditor } from "./template-mapping-editor";
 
 type Template = {
   id: string;
@@ -11,9 +12,11 @@ type Template = {
   visibility: string;
   published: boolean;
   version: number;
-  design: Record<string, string>;
+  design: Record<string, string | undefined> & { mapping?: unknown };
   grants: { id: string; email: string }[];
   versions: number[];
+  owner_organisation_id?: string | null;
+  review_status?: "setting_up" | "pending_review" | "approved" | "rejected";
 };
 type Account = { id: string; email: string; display_name: string | null };
 type Workspace = { id: string; name: string; owner_id: string };
@@ -24,7 +27,13 @@ type Activity = {
   occurred_at: string;
 };
 
-function TemplateFields({ template }: { template?: Template }) {
+function TemplateFields({
+  template,
+  templateUrl,
+}: {
+  template?: Template;
+  templateUrl?: string;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <label>
@@ -37,15 +46,30 @@ function TemplateFields({ template }: { template?: Template }) {
         />
       </label>
       <label>
-        Visibility
+        Poster category
         <select
-          name="visibility"
-          defaultValue={template?.visibility ?? "restricted"}
+          name="category"
+          defaultValue={template?.design.category ?? "overall"}
         >
-          <option>restricted</option>
-          <option>public</option>
+          <option value="overall">Overall standings</option>
+          <option value="match">Match standings</option>
+          <option value="slots">Slot list</option>
+          <option value="players">Player leaderboard</option>
+          <option value="certificate">Certificate</option>
         </select>
       </label>
+      {!template?.owner_organisation_id && (
+        <label>
+          Visibility
+          <select
+            name="visibility"
+            defaultValue={template?.visibility ?? "restricted"}
+          >
+            <option>restricted</option>
+            <option>public</option>
+          </select>
+        </label>
+      )}
       <label>
         Visual style
         <select
@@ -78,16 +102,18 @@ function TemplateFields({ template }: { template?: Template }) {
           />
         </label>
       ))}
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          name="published"
-          defaultChecked={template?.published}
-        />
-        Published
-      </label>
+      {!template?.owner_organisation_id && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="published"
+            defaultChecked={template?.published}
+          />
+          Published
+        </label>
+      )}
       {template &&
-        ["background", "sponsor"].map((key) => (
+        ["template", "background", "sponsor"].map((key) => (
           <div key={key} className="space-y-2">
             <input
               type="hidden"
@@ -95,7 +121,9 @@ function TemplateFields({ template }: { template?: Template }) {
               value={template.design[key + "_path"] ?? ""}
             />
             <label className="capitalize">
-              {key} image
+              {key === "template"
+                ? "Private source template image"
+                : `${key} image`}
               <input
                 type="file"
                 name={key + "_image"}
@@ -107,6 +135,12 @@ function TemplateFields({ template }: { template?: Template }) {
                 <input type="checkbox" name={"remove_" + key} />
                 Remove image
               </label>
+            )}
+            {template && (
+              <TemplateMappingEditor
+                imageUrl={templateUrl}
+                initialMapping={template.design.mapping}
+              />
             )}
           </div>
         ))}
@@ -137,6 +171,27 @@ export default async function Admin({
     activity: Activity[];
     templates: Template[];
   };
+  const templateMeta = await client
+    .from("poster_templates")
+    .select("id,owner_organisation_id,review_status");
+  const meta = new Map(
+    (templateMeta.data ?? []).map((item) => [item.id, item]),
+  );
+  const allTemplates = templates.map((template) => ({
+    ...template,
+    ...meta.get(template.id),
+  }));
+  const templateUrls = await Promise.all(
+    allTemplates.map(async (template) => {
+      const path = template.design.template_path;
+      if (typeof path !== "string") return undefined;
+      return (
+        await client.storage
+          .from("restricted-template-assets")
+          .createSignedUrl(path, 600)
+      ).data?.signedUrl;
+    }),
+  );
   return (
     <div id="overview" className="space-y-6">
       <h1 className="text-4xl font-black tracking-tight">
@@ -151,43 +206,28 @@ export default async function Admin({
           <div>
             <h2 className="text-xl font-bold">Poster template review</h2>
             <p className="mt-1 text-sm text-slate-400">
-              Review mapping tools are disconnected because no private intake
-              queue or mapping persistence exists.
+              Organiser uploads remain private and require a reviewed mapping
+              before approval.
             </p>
           </div>
           <p
             role="status"
             className="rounded-lg border border-[var(--ff-border)] bg-[var(--ff-warn-bg)] p-3 text-sm"
           >
-            Not connected · No organiser uploads are waiting for review.
+            {
+              allTemplates.filter(
+                (item) =>
+                  item.owner_organisation_id &&
+                  item.review_status === "pending_review",
+              ).length
+            }{" "}
+            organiser template(s) waiting for review.
           </p>
-          <fieldset disabled className="grid gap-3 sm:grid-cols-2">
-            <legend className="mb-2 font-semibold">Mapping preview</legend>
-            <label>
-              First data row
-              <input type="number" min="0" placeholder="Not mapped" />
-            </label>
-            <label>
-              Last data row
-              <input type="number" min="0" placeholder="Not mapped" />
-            </label>
-            <label>
-              Table row count
-              <input
-                type="number"
-                min="12"
-                max="100"
-                placeholder="12 or more"
-              />
-            </label>
-            <label>
-              Column mapping
-              <input placeholder="Rank · Team · Kills · Points" />
-            </label>
-          </fieldset>
-          <button className="secondary" disabled>
-            Save mapping
-          </button>
+          <p className="text-sm text-slate-400">
+            Open an organiser template below to review its private source image,
+            adjust the mapping overlay, render a sample, and save a review
+            decision.
+          </p>
         </section>
       )}
       {notice && (
@@ -233,20 +273,49 @@ export default async function Admin({
       </form>
       <section id="templates" className="panel space-y-4">
         <h2 className="text-xl font-bold">Manage templates</h2>
-        {templates.map((template) => (
+        {allTemplates.map((template) => (
           <details className="border-t border-zinc-800 pt-4" key={template.id}>
             <summary className="cursor-pointer font-bold">
-              {template.name} · {template.published ? "Published" : "Draft"} · v
-              {template.version}
+              {template.name} ·{" "}
+              {template.review_status ??
+                (template.published ? "Published" : "Draft")}{" "}
+              · v{template.version}
             </summary>
             <div className="mt-4 space-y-4">
               <form
                 className="grid gap-4"
+                encType="multipart/form-data"
                 action={saveTemplate.bind(null, template.id)}
               >
-                <TemplateFields template={template} />
+                <TemplateFields
+                  template={template}
+                  templateUrl={templateUrls[allTemplates.indexOf(template)]}
+                />
+                {template.owner_organisation_id && (
+                  <label>
+                    Review decision
+                    <select
+                      name="review_decision"
+                      defaultValue={
+                        template.review_status === "approved"
+                          ? "approved"
+                          : template.review_status === "rejected"
+                            ? "rejected"
+                            : "pending_review"
+                      }
+                    >
+                      <option value="pending_review">
+                        Keep in setup / review
+                      </option>
+                      <option value="approved">Approve after review</option>
+                      <option value="rejected">Reject</option>
+                    </select>
+                  </label>
+                )}
                 <button className="action justify-self-start">
-                  Save template
+                  {template.owner_organisation_id
+                    ? "Save review"
+                    : "Save template"}
                 </button>
               </form>
               {template.versions.length > 1 && (

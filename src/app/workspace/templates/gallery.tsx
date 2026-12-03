@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Images, Search } from "lucide-react";
 import { LocalTemplateIntake } from "./local-template-intake";
 import { LocalPosterSandbox } from "./local-poster-sandbox";
+import { OrganiserTemplateIntake } from "./organiser-template-intake";
 
 type Template = {
   id: string;
@@ -11,7 +12,11 @@ type Template = {
   slug: string;
   version: number;
   visibility: string;
+  category: string;
+  previewUrl?: string;
+  status: "Setting up" | "Ready" | "Setup failed";
 };
+type Organisation = { id: string; name: string };
 type Event = {
   id: string;
   name: string;
@@ -31,11 +36,15 @@ export function Gallery({
   events,
   approvedUi,
   fixtureMode,
+  organisations,
+  notice,
 }: {
   templates: Template[];
   events: Event[];
   approvedUi: boolean;
   fixtureMode: boolean;
+  organisations: Organisation[];
+  notice?: string;
 }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("overall");
@@ -48,12 +57,31 @@ export function Gallery({
   const selected = groups.find((item) => item.id === group);
   const requiresGroup = kind === "match" || kind === "qualification";
   const router = useRouter();
-  const shown = templates.filter((t) =>
-    t.name.toLowerCase().includes(query.toLowerCase()),
+  const shown = templates.filter(
+    (t) =>
+      t.name.toLowerCase().includes(query.toLowerCase()) &&
+      (t.category === "all" || t.category === kind),
   );
   return (
     <div className="space-y-5">
-      {approvedUi && <LocalTemplateIntake />}
+      {notice === "template-uploaded" && (
+        <p className="panel" role="status">
+          Template uploaded privately. It is setting up and must be reviewed
+          before it can be used.
+        </p>
+      )}
+      {notice === "template-upload-failed" && (
+        <p className="panel" role="alert">
+          Template upload failed. Check your organisation access and image, then
+          try again.
+        </p>
+      )}
+      {approvedUi &&
+        (fixtureMode ? (
+          <LocalTemplateIntake />
+        ) : (
+          <OrganiserTemplateIntake organisations={organisations} />
+        ))}
       {approvedUi && fixtureMode && <LocalPosterSandbox />}
       <div>
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
@@ -108,24 +136,41 @@ export function Gallery({
                 role="img"
                 aria-label={`${t.name} design preview`}
               >
-                <div className="mb-3 h-1 w-12 rounded-full bg-current opacity-70" />
-                <Images size={19} />
-                <p className="my-1 text-xl font-black">
-                  {categories.find(([value]) => value === kind)?.[1]}
-                </p>
-                <div className="mt-3 grid gap-1.5">
-                  {[0.8, 0.7, 0.75].map((size, i) => (
-                    <div
-                      key={i}
-                      className="h-2 rounded bg-current opacity-20"
-                      style={{ width: size * 100 + "%" }}
+                {t.previewUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed private preview */}
+                    <img
+                      src={t.previewUrl}
+                      alt={`${t.name} source template`}
+                      className="h-full w-full object-contain"
                     />
-                  ))}
-                </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-3 h-1 w-12 rounded-full bg-current opacity-70" />
+                    <Images size={19} />
+                    <p className="my-1 text-xl font-black">
+                      {categories.find(([value]) => value === kind)?.[1]}
+                    </p>
+                    <div className="mt-3 grid gap-1.5">
+                      {[0.8, 0.7, 0.75].map((size, i) => (
+                        <div
+                          key={i}
+                          className="h-2 rounded bg-current opacity-20"
+                          style={{ width: size * 100 + "%" }}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
               <h2 className="text-lg font-bold">{t.name}</h2>
               <p className="text-xs text-slate-400">
-                Landscape · Portrait · Square
+                {t.category === "all"
+                  ? "All categories"
+                  : (categories.find(([value]) => value === t.category)?.[1] ??
+                    t.category)}{" "}
+                · {t.status}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -136,8 +181,13 @@ export function Gallery({
                     setChoice("");
                   }}
                 >
-                  Preview and use template
+                  Preview template
                 </button>
+                <span
+                  className={`rounded border px-2 py-1 text-xs ${t.status === "Ready" ? "border-emerald-700 text-emerald-300" : "border-amber-700 text-amber-300"}`}
+                >
+                  {t.status}
+                </span>
               </div>
             </article>
           );
@@ -149,6 +199,12 @@ export function Gallery({
           className="panel sticky bottom-16 z-20 space-y-3 shadow-xl lg:static"
         >
           <h2 className="text-lg font-bold">{active.name}</h2>
+          {active.status !== "Ready" && (
+            <p role="status" className="text-sm text-amber-300">
+              This template is {active.status.toLowerCase()} and cannot generate
+              a poster yet.
+            </p>
+          )}
           {events.length ? (
             <label>
               Event
@@ -221,6 +277,7 @@ export function Gallery({
             <button
               disabled={
                 !choice ||
+                active.status !== "Ready" ||
                 (requiresGroup && !selected) ||
                 (kind === "match" &&
                   (!Number.isInteger(match) ||
