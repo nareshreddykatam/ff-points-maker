@@ -1,0 +1,7 @@
+# Administrator setup
+
+Open http://127.0.0.1:3012/login/admin-setup on the host running the app. Enter a fresh password and choose **Create test account**. Use the verification link sent by Supabase to the designated mailbox, then return to the same page for **Sign in**. Passwords and confirmation links stay out of chat. The separate dashboard is at /admin. The setup form is enabled only when the exact loopback origin, development project URL, and runtime mailbox are configured.
+
+The designated test mailbox had zero matching Auth rows at preflight. The live project has zero platform role rows and one demo administrator supplied by trusted application metadata. Those are separate authorities. Email registration is enabled and requires mailbox verification. Google sign-in is disabled.
+
+The loopback account form scopes registration and password sign-in to the configured test address and development ref. Supabase handles confirmation and the password. After mailbox confirmation, look up the exact confirmed non-demo user, check it has no shared identity metadata, and insert only its super_admin role through the existing platform_roles table. The beta allowlist on a production-mode local server must include that UUID. Verify the real session at /admin and use the existing workspace settings sign-out. The database role assignment, authenticated dashboard, logout and renewed session await verification.
