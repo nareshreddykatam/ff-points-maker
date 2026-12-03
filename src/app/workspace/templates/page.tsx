@@ -2,6 +2,7 @@ import { requireSession } from "@/lib/auth/session";
 import { Gallery } from "./gallery";
 import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 import { isPosterMappingV2 } from "@/lib/posters/mapping-v2";
+import { isMissingTemplateReviewStatus } from "@/lib/posters/template-schema-compat";
 
 export default async function Templates({
   searchParams,
@@ -21,18 +22,35 @@ export default async function Templates({
       .order("created_at", { ascending: false })
       .limit(100),
   ]);
-  if (templates.error || events.error)
+  let templateRows = templates.data;
+  let templateError = templates.error;
+  let templateManagementAvailable = !templates.error;
+  if (isMissingTemplateReviewStatus(templates.error)) {
+    const legacyTemplates = await client
+      .from("poster_templates")
+      .select("id,name,slug,version,visibility,published")
+      .order("name");
+    templateRows =
+      legacyTemplates.data?.map((template) => ({
+        ...template,
+        review_status: null,
+      })) ?? null;
+    templateError = legacyTemplates.error;
+    templateManagementAvailable = false;
+  }
+  if (templateError || events.error)
     return (
       <p className="panel" role="alert">
         Poster templates are unavailable. Reload to try again.
       </p>
     );
-  const organisations = localUiFixture
-    ? []
-    : ((await client.from("organisations").select("id,name").order("name"))
-        .data ?? []);
+  const organisations =
+    localUiFixture || !templateManagementAvailable
+      ? []
+      : ((await client.from("organisations").select("id,name").order("name"))
+          .data ?? []);
   const enriched = await Promise.all(
-    (templates.data ?? []).map(async (template) => {
+    (templateRows ?? []).map(async (template) => {
       const version = await client
         .from("poster_template_versions")
         .select("design")
@@ -78,6 +96,7 @@ export default async function Templates({
       events={events.data}
       approvedUi={isApprovedUiEnabled()}
       fixtureMode={localUiFixture ?? false}
+      templateManagementAvailable={templateManagementAvailable}
       organisations={organisations}
       notice={notice}
     />

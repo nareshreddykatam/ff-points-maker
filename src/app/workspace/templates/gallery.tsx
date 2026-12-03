@@ -36,6 +36,7 @@ export function Gallery({
   events,
   approvedUi,
   fixtureMode,
+  templateManagementAvailable,
   organisations,
   notice,
 }: {
@@ -43,6 +44,7 @@ export function Gallery({
   events: Event[];
   approvedUi: boolean;
   fixtureMode: boolean;
+  templateManagementAvailable: boolean;
   organisations: Organisation[];
   notice?: string;
 }) {
@@ -79,8 +81,14 @@ export function Gallery({
       {approvedUi &&
         (fixtureMode ? (
           <LocalTemplateIntake />
-        ) : (
+        ) : templateManagementAvailable ? (
           <OrganiserTemplateIntake organisations={organisations} />
+        ) : (
+          <p className="panel text-sm text-amber-200" role="status">
+            Private template uploads are unavailable until the owner-approved
+            template database migration is applied. Existing templates remain
+            available.
+          </p>
         ))}
       {approvedUi && fixtureMode && <LocalPosterSandbox />}
       <div>
