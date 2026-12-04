@@ -164,9 +164,13 @@ export default async function Scrim({
     : null;
   const old = new Map(previous.data.map((row) => [row.team_id, row]));
   const active = teams.data.filter((team) => team.active);
+  const lobbySlots = new Map(
+    assignments.data.map(({ team_id, slot }) => [team_id, slot]),
+  );
   const roster = [
     ...active.map((team) => ({
       id: team.id,
+      slot: lobbySlots.get(team.id) ?? null,
       name: old.get(team.id)?.team_name ?? team.name,
       selected: version === 0 || old.has(team.id),
       placement: old.get(team.id)?.placement ?? null,
@@ -176,6 +180,7 @@ export default async function Scrim({
       .filter((row) => !active.some((team) => team.id === row.team_id))
       .map((row) => ({
         id: row.team_id,
+        slot: lobbySlots.get(row.team_id) ?? null,
         name: row.team_name,
         selected: true,
         placement: row.placement,
@@ -322,6 +327,13 @@ export default async function Scrim({
             <div className="mt-3">{consolidated}</div>
           </details>
           <div className="space-y-4">
+            {revision?.submitted && (
+              <p role="status" className="text-sm text-slate-300">
+                {revision.strict_approval && !revision.approved_at
+                  ? "Match result submitted. Awaiting approval."
+                  : "Match result submitted."}
+              </p>
+            )}
             {completedMatches.has(match) && (
               <Standings
                 title={`Match ${match} standings`}
@@ -441,6 +453,7 @@ export default async function Scrim({
                   {
                     number: slot,
                     id: team.id,
+
                     name: team.name,
                     linked: !!team.registered_team_id,
                   },

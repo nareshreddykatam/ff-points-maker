@@ -136,10 +136,14 @@ export default async function GroupResults({
   const rosterIds = [
     ...new Set([...slots.data.map((row) => row.team_id), ...record.keys()]),
   ];
+  const lobbySlots = new Map(
+    slots.data.map(({ team_id, slot }) => [team_id, slot]),
+  );
   const roster = rosterIds.map((teamId) => {
     const saved = record.get(teamId);
     return {
       id: teamId,
+      slot: lobbySlots.get(teamId) ?? null,
       name:
         saved?.team_name ??
         teams.data.find((team) => team.id === teamId)?.name ??

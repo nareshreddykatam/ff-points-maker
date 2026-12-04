@@ -12,6 +12,9 @@ import {
 } from "lucide-react";
 import {
   lineupForTeam,
+  matchTeamOrder,
+  matchSubmissionBlocker,
+  matchesTeamSearch,
   type TeamEntry,
   type LineupRow,
   type MatchEntry,
@@ -84,6 +87,7 @@ export function MatchEditor({
   const [teamKills, setTeamKills] = useState("");
   const [placement, setPlacement] = useState(0);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [message, setMessage] = useState("");
   const [verificationReason, setVerificationReason] = useState("");
   const [review, setReview] = useState(false);
@@ -111,16 +115,21 @@ export function MatchEditor({
     },
     [],
   );
-  const sorted = [...roster].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, {
-      numeric: true,
-      sensitivity: "base",
-    }),
-  );
+  const sorted = matchTeamOrder(roster);
   const completed = results.filter((row) =>
     participants.includes(row.team_id),
   ).length;
   const all = participants.length > 0 && completed === participants.length;
+  const submissionBlocker = matchSubmissionBlocker({
+    complete: all,
+    uploading,
+    reason: verificationReason,
+    requiresEvidence: strictApproval,
+    hasScreenshot: Boolean(path),
+    hasPlayerBreakdowns: results
+      .filter((row) => participants.includes(row.team_id))
+      .every((row) => !!row.players?.length),
+  });
   const taken = results
     .filter((r) => r.team_id !== team?.id)
     .map((r) => r.placement);
@@ -136,9 +145,7 @@ export function MatchEditor({
   const prior = results.find((row) => row.team_id === team?.id);
   const legacy = prior?.players === null && prior.kills !== null;
   const visibleTeams = sorted.filter(
-    (t) =>
-      participants.includes(t.id) &&
-      t.name.toLowerCase().includes(query.trim().toLowerCase()),
+    (t) => participants.includes(t.id) && matchesTeamSearch(t, query),
   );
 
   function select(item: TeamEntry) {
@@ -268,7 +275,11 @@ export function MatchEditor({
   }
 
   async function save(next = false, final = false) {
-    if (busy || uploading) return;
+    if (saving.current || uploading) return;
+    if (final && submissionBlocker) {
+      setMessage(submissionBlocker);
+      return;
+    }
     let rows = results;
     if (!final && team) {
       if (!placement || taken.includes(placement)) {
@@ -333,6 +344,7 @@ export function MatchEditor({
       setMessage("Save each participating team before submitting.");
       return;
     }
+    saving.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -385,8 +397,11 @@ export function MatchEditor({
         setSearching(true);
       }
     } catch {
-      setMessage("The result could not be saved.");
+      setMessage(
+        "Could not confirm this save. Check your connection and retry. If the match changed, reload to see the latest saved revision.",
+      );
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -607,13 +622,21 @@ export function MatchEditor({
                 ))}
             </ul>
             <label>
-              Verification reason{" "}
+              Verification reason (8–500 characters)
               <textarea
                 value={verificationReason}
                 maxLength={500}
+                aria-describedby="match-submission-requirements"
                 onChange={(event) => setVerificationReason(event.target.value)}
               />
             </label>
+            <p
+              id="match-submission-requirements"
+              className="text-sm text-slate-300"
+              role="status"
+            >
+              {submissionBlocker}
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -625,16 +648,10 @@ export function MatchEditor({
               <button
                 type="button"
                 className="action"
-                disabled={
-                  !all ||
-                  busy ||
-                  uploading ||
-                  verificationReason.trim().length < 8 ||
-                  (strictApproval && !path)
-                }
+                disabled={busy || Boolean(submissionBlocker)}
                 onClick={() => void save(false, true)}
               >
-                Submit match result
+                {busy ? "Submitting…" : "Submit match result"}
               </button>
             </div>
           </div>
@@ -643,7 +660,10 @@ export function MatchEditor({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <TeamLogo url={team.logo} />
-                <h3 className="text-lg font-bold">{team.name}</h3>
+                <h3 className="text-lg font-bold">
+                  {team.slot == null ? "Unassigned" : "Slot " + team.slot} ·{" "}
+                  {team.name}
+                </h3>
               </div>
               <button
                 type="button"
@@ -863,14 +883,14 @@ export function MatchEditor({
         ) : (
           <>
             <label className="relative">
-              <span className="sr-only">Search team name</span>
+              <span className="sr-only">Search team name or slot</span>
               <Search
                 size={18}
                 className="absolute top-3 left-3 text-slate-400"
               />
               <input
                 className="w-full pl-10!"
-                placeholder="Search team name..."
+                placeholder="Search team name or slot..."
                 value={query}
                 onFocus={() => setSearching(true)}
                 onChange={(e) => {
@@ -888,7 +908,10 @@ export function MatchEditor({
                       className="flex min-h-12 w-full items-center justify-between gap-3 px-3 text-left hover:bg-slate-800"
                       onClick={() => select(item)}
                     >
-                      {item.name}
+                      <span>
+                        {item.slot == null ? "Unassigned" : "Slot " + item.slot}{" "}
+                        · {item.name}
+                      </span>
                       {results.some((row) => row.team_id === item.id) ? (
                         <span className="flex gap-1 text-xs text-emerald-300">
                           <Check size={14} />
@@ -928,7 +951,10 @@ export function MatchEditor({
                         )
                       }
                     />
-                    <span>{item.name}</span>
+                    <span>
+                      {item.slot == null ? "Unassigned" : "Slot " + item.slot} ·{" "}
+                      {item.name}
+                    </span>
                     <span className="ml-auto text-xs text-slate-400">
                       {results.some((row) => row.team_id === item.id)
                         ? "Saved"

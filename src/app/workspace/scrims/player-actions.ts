@@ -77,6 +77,11 @@ export async function savePlayerResult(
         !Number.isInteger(row.placement) ||
         row.placement < 1 ||
         row.placement > 12 ||
+        (row.players === null &&
+          (row.kills === null ||
+            !Number.isInteger(row.kills) ||
+            row.kills < 0 ||
+            row.kills > 2147483647)) ||
         (row.players !== null &&
           (!Array.isArray(row.players) ||
             row.players.length > 6 ||
@@ -125,7 +130,11 @@ export async function savePlayerResult(
           ? error.message
           : error.code === "23505"
             ? "Placements and players must be unique."
-            : "The result could not be saved. Reload if another editor changed this match.",
+            : error.code === "42501"
+              ? "Your account cannot enter results for this match."
+              : error.code === "23514" || error.code === "22003"
+                ? "Check that placements and kill totals are within the supported range."
+                : "The result could not be saved. Reload if another editor changed this match.",
     };
   const attached = await client
     .from("match_lineups")

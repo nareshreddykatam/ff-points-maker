@@ -7,6 +7,7 @@ export type LineupRow = {
   kills?: number;
 };
 export type TeamEntry = {
+  slot?: number | null;
   id: string;
   name: string;
   selected: boolean;
@@ -40,4 +41,47 @@ export function lineupForTeam(
       kills: saved?.kills ?? 0,
     };
   });
+}
+
+export function matchTeamOrder<T extends Pick<TeamEntry, "name" | "slot">>(
+  teams: readonly T[],
+) {
+  return [...teams].sort((a, b) => (a.slot ?? Infinity) - (b.slot ?? Infinity));
+}
+
+export function matchesTeamSearch(
+  team: Pick<TeamEntry, "name" | "slot">,
+  query: string,
+) {
+  const term = query.trim().toLowerCase();
+  const slot = /^(?:slot\s*)?(\d+)$/.exec(term);
+  return slot
+    ? team.slot === Number(slot[1]) || team.name.toLowerCase().includes(term)
+    : team.name.toLowerCase().includes(term);
+}
+
+export function matchSubmissionBlocker({
+  complete,
+  uploading,
+  reason,
+  requiresEvidence,
+  hasScreenshot,
+  hasPlayerBreakdowns,
+}: {
+  complete: boolean;
+  uploading: boolean;
+  reason: string;
+  requiresEvidence: boolean;
+  hasScreenshot: boolean;
+  hasPlayerBreakdowns: boolean;
+}) {
+  if (!complete) return "Save every participating team before submitting.";
+  if (uploading) return "Wait for screenshot upload to finish.";
+  if (reason.trim().length < 8 || reason.trim().length > 500)
+    return "Enter a verification reason of 8 to 500 characters.";
+  if (requiresEvidence && !hasScreenshot)
+    return "This match requires an original screenshot before submission.";
+  if (requiresEvidence && !hasPlayerBreakdowns)
+    return "This match requires individual kills for every participating team.";
+  return null;
 }
