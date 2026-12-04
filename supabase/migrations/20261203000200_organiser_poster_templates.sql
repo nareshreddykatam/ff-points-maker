@@ -105,7 +105,7 @@ create function public.review_organiser_template(
  target uuid, template_name text, template_category text, definition jsonb, decision text
 ) returns void language plpgsql security definer set search_path=''
 as $$
-declare item public.poster_templates; revision integer; template_path text;
+declare item public.poster_templates; revision integer; template_path text; mapping jsonb := definition->'mapping'; field jsonb; coordinate text;
 begin
  if not public.is_explicit_template_admin() then raise insufficient_privilege; end if;
  if decision not in ('pending_review','approved','rejected')
@@ -120,13 +120,28 @@ begin
    or split_part(template_path,'/',2)<>'template'
    or not exists(select from storage.objects where bucket_id='restricted-template-assets' and name=template_path)
  then raise exception 'Private template image is unavailable'; end if;
- if decision='approved' and coalesce((
-   jsonb_typeof(definition->'mapping')<>'object'
-   or (definition->'mapping'->>'schemaVersion')<>'2'
-   or jsonb_typeof(definition->'mapping'->'text')<>'array'
-   or jsonb_array_length(definition->'mapping'->'text')=0
-   or (definition->'mapping_reviewed') is distinct from 'true'::jsonb
- ),true) then raise exception 'A reviewed, non-empty v2 mapping is required'; end if;
+ if decision='approved' then
+   if (definition->'mapping_reviewed') is distinct from 'true'::jsonb
+     or jsonb_typeof(mapping) is distinct from 'object'
+     or mapping->'schemaVersion' is distinct from '2'::jsonb
+     or not coalesce(mapping->>'layout' in ('table','podium_table','slot_list','certificate'),false)
+     or jsonb_typeof(mapping->'text') is distinct from 'array'
+   then raise exception 'A reviewed, valid v2 mapping is required'; end if;
+   if jsonb_array_length(mapping->'text') not between 1 and 200
+   then raise exception 'Invalid mapping field count'; end if;
+   for field in select value from jsonb_array_elements(mapping->'text') loop
+     foreach coordinate in array array['x','y','width','height'] loop
+       if jsonb_typeof(field->coordinate) is distinct from 'number'
+       then raise exception 'Invalid mapping coordinates'; end if;
+       if (field->>coordinate)::numeric not between 0 and 1
+       then raise exception 'Invalid mapping coordinates'; end if;
+     end loop;
+     if (field->>'width')::numeric <= 0 or (field->>'height')::numeric <= 0
+       or (field->>'x')::numeric + (field->>'width')::numeric > 1.000001
+       or (field->>'y')::numeric + (field->>'height')::numeric > 1.000001
+     then raise exception 'Mapping region is outside the image'; end if;
+   end loop;
+ end if;
  select coalesce(max(version),0)+1 into revision from public.poster_template_versions where template_id=target;
  insert into public.poster_template_versions(template_id,version,design) values(target,revision,definition);
  update public.poster_templates set name=btrim(template_name),category=template_category,version=revision,

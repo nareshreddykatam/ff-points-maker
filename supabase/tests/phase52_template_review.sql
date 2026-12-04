@@ -16,7 +16,7 @@ begin
  src:=t||'/template/v1'; replacement:=t||'/template/v2';
  insert into storage.objects(bucket_id,name) values ('restricted-template-assets',src),('restricted-template-assets',replacement);
  perform public.submit_organiser_template(t,src);
- mapping:=jsonb_build_object('template_path',src,'mapping_reviewed',true,'mapping','{"schemaVersion":2,"text":[{"key":"team_name"}]}'::jsonb);
+ mapping:=jsonb_build_object('template_path',src,'mapping_reviewed',true,'mapping','{"schemaVersion":2,"layout":"table","capacity":1,"text":[{"field":"team_name","source":"row","rowIndex":0,"x":0.1,"y":0.1,"width":0.5,"height":0.1,"fontSize":18,"color":"#ffffff"}]}'::jsonb);
  begin perform public.review_organiser_template(t,'Board','overall',mapping,'approved'); raise exception 'Owner approved'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
  perform public.create_organisation('QA B');
@@ -34,7 +34,7 @@ begin
  if public.can_use_poster_template(t) or (select design->>'template_path' from public.poster_template_versions where template_id=t and version=3) is distinct from src then raise exception 'Revision integrity'; end if;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
  begin perform public.review_organiser_template(t,'Board','overall',jsonb_build_object('template_path',replacement),'approved');
- exception when raise_exception then if sqlerrm <> 'A reviewed, non-empty v2 mapping is required' then raise; end if; end;
+ exception when raise_exception then if sqlerrm <> 'A reviewed, valid v2 mapping is required' then raise; end if; end;
  if exists(select from public.poster_templates where id=t and published) then raise exception 'Missing mapping accepted'; end if;
  perform public.review_organiser_template(t,'Board','overall',jsonb_build_object('template_path',replacement),'rejected');
  begin perform public.activate_template_version(t,3); raise exception 'Legacy reactivation'; exception when insufficient_privilege then null; end;
