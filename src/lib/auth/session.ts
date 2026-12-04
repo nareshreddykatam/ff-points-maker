@@ -32,13 +32,14 @@ export async function requireSession() {
       localUiFixture: true as const,
     };
   }
+  const client = await createSupabaseServerClient();
+  const { data, error } = await client.auth.getClaims();
   if (
+    (error || !data?.claims.sub) &&
     process.env.FF_SHARED_WORKSPACE === "1" &&
     request.get("x-ff-shared-workspace") === "1"
   )
     return openSharedWorkspace();
-  const client = await createSupabaseServerClient();
-  const { data, error } = await client.auth.getClaims();
   const userId = data?.claims.sub;
   if (error || !userId) redirect("/login?notice=sign-in");
   const local = allowsLocalDemo(
