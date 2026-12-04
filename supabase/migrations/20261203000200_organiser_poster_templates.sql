@@ -105,7 +105,7 @@ create function public.review_organiser_template(
  target uuid, template_name text, template_category text, definition jsonb, decision text
 ) returns void language plpgsql security definer set search_path=''
 as $$
-declare item public.poster_templates; revision integer; template_path text; mapping jsonb := definition->'mapping'; field jsonb; coordinate text;
+declare item public.poster_templates; revision integer; template_path text; mapping jsonb := definition->'mapping'; field jsonb; coordinate text; capacity numeric; row_index numeric;
 begin
  if not public.is_explicit_template_admin() then raise insufficient_privilege; end if;
  if decision not in ('pending_review','approved','rejected')
@@ -129,7 +129,34 @@ begin
    then raise exception 'A reviewed, valid v2 mapping is required'; end if;
    if jsonb_array_length(mapping->'text') not between 1 and 200
    then raise exception 'Invalid mapping field count'; end if;
+   capacity := 100;
+   if mapping ? 'capacity' then
+     if jsonb_typeof(mapping->'capacity') <> 'number' then raise exception 'Invalid mapping capacity'; end if;
+     capacity := (mapping->>'capacity')::numeric;
+     if capacity not between 1 and 100 or capacity <> trunc(capacity) then raise exception 'Invalid mapping capacity'; end if;
+   end if;
+   if mapping ? 'images' then
+     if jsonb_typeof(mapping->'images') <> 'array' then raise exception 'Invalid mapping images'; end if;
+     if jsonb_array_length(mapping->'images') > 100 then raise exception 'Invalid mapping images'; end if;
+   end if;
    for field in select value from jsonb_array_elements(mapping->'text') loop
+     if not coalesce(
+       (field->>'source'='row' and field->>'field' in ('rank','slot_number','team_name','matches_played','booyahs','placement_points','raw_kills','kill_points','total_points','player_name','player_kills','match_points','qualification_status'))
+       or (field->>'source'='event' and field->>'field' in ('event_name','round_name','group_name','organisation_name','event_date','achievement_title','match_number')),false)
+       or jsonb_typeof(field->'fontSize') is distinct from 'number'
+       or not coalesce(field->>'color' ~* '^#[0-9a-f]{6}$',false)
+     then raise exception 'Invalid mapping text field'; end if;
+     if (field->>'fontSize')::numeric not between 6 and 300 then raise exception 'Invalid mapping font size'; end if;
+   end loop;
+   for field in select value from jsonb_array_elements(coalesce(mapping->'images','[]'::jsonb)) loop
+     if not coalesce(field->>'source' in ('team','organisation','event'),false) then raise exception 'Invalid mapping image source'; end if;
+   end loop;
+   for field in select value from jsonb_array_elements(mapping->'text' || coalesce(mapping->'images','[]'::jsonb)) loop
+     if field ? 'rowIndex' or field->>'source' in ('row','team') then
+       if jsonb_typeof(field->'rowIndex') is distinct from 'number' then raise exception 'Invalid mapping row index'; end if;
+       row_index := (field->>'rowIndex')::numeric;
+       if row_index < 0 or row_index >= capacity or trunc(row_index) <> row_index then raise exception 'Invalid mapping row index'; end if;
+     end if;
      foreach coordinate in array array['x','y','width','height'] loop
        if jsonb_typeof(field->coordinate) is distinct from 'number'
        then raise exception 'Invalid mapping coordinates'; end if;
@@ -141,6 +168,18 @@ begin
        or (field->>'y')::numeric + (field->>'height')::numeric > 1.000001
      then raise exception 'Mapping region is outside the image'; end if;
    end loop;
+   if exists (
+     select from jsonb_array_elements(mapping->'text') f
+     group by f->>'field', (f->>'rowIndex')::numeric having count(*) > 1
+   ) then raise exception 'Duplicate mapping field'; end if;
+   if mapping ? 'capacity' and exists (
+     select from generate_series(0, capacity::integer-1) n
+     where not exists (
+       select from jsonb_array_elements(mapping->'text') f
+       where f->>'source'='row' and (f->>'rowIndex')::numeric=n
+         and f->>'field'=case when template_category='players' then 'player_name' else 'team_name' end
+     )
+   ) then raise exception 'Missing mapped row identity'; end if;
  end if;
  select coalesce(max(version),0)+1 into revision from public.poster_template_versions where template_id=target;
  insert into public.poster_template_versions(template_id,version,design) values(target,revision,definition);
