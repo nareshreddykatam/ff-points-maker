@@ -20,3 +20,31 @@ export async function access(form: FormData) {
     redirect("/login/admin-setup?state=pending");
   redirect("/admin");
 }
+
+export async function requestPasswordReset() {
+  const email = await setupEmail();
+  const client = await createSupabaseServerClient(true);
+  const { error } = await client.auth.resetPasswordForEmail(email, {
+    redirectTo: "http://127.0.0.1:3012/auth/callback?purpose=admin-reset",
+  });
+  redirect("/login/admin-setup?state=" + (error ? "failed" : "reset-sent"));
+}
+
+export async function setPermanentPassword(form: FormData) {
+  const email = await setupEmail();
+  const password = form.get("newPassword");
+  if (
+    typeof password !== "string" ||
+    password.length < 14 ||
+    password.length > 128
+  )
+    redirect("/login/admin-setup?state=reset-invalid");
+  const client = await createSupabaseServerClient(true);
+  const { data, error } = await client.auth.getUser();
+  if (error || data.user?.email !== email)
+    redirect("/login/admin-setup?state=failed");
+  const result = await client.auth.updateUser({ password });
+  if (result.error) redirect("/login/admin-setup?state=reset-invalid");
+  await client.auth.signOut({ scope: "global" });
+  redirect("/login/admin-setup?state=reset-done");
+}

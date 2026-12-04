@@ -1,5 +1,5 @@
 import { setupEmail } from "./config";
-import { access } from "./actions";
+import { access, requestPasswordReset, setPermanentPassword } from "./actions";
 export default async function AdminAccess({
   searchParams,
 }: {
@@ -25,6 +25,36 @@ export default async function AdminAccess({
           trying again.
         </p>
       )}
+      {state === "reset-sent" && (
+        <p role="status">
+          Open the reset link from the designated mailbox in this browser.
+        </p>
+      )}
+      {state === "reset-done" && (
+        <p role="status">Password updated. Sign in with your new password.</p>
+      )}
+      {(state === "reset-password" || state === "reset-invalid") && (
+        <form action={setPermanentPassword} className="panel grid gap-4">
+          {state === "reset-invalid" && (
+            <p role="alert">Choose a new password with 14 to 128 characters.</p>
+          )}
+          <label>
+            New password{" "}
+            <input
+              name="newPassword"
+              type="password"
+              autoComplete="new-password"
+              minLength={14}
+              maxLength={128}
+              required
+            />
+          </label>
+          <button className="action">Set permanent password</button>
+        </form>
+      )}
+      <form action={requestPasswordReset}>
+        <button className="secondary">Email password reset link</button>
+      </form>
       <form action={access} className="panel grid gap-4">
         <label>
           Password

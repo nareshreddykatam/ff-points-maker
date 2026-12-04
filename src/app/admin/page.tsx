@@ -136,7 +136,7 @@ function TemplateFields({
                 Remove image
               </label>
             )}
-            {template && (
+            {key === "template" && (
               <TemplateMappingEditor
                 imageUrl={templateUrl}
                 initialMapping={template.design.mapping}
