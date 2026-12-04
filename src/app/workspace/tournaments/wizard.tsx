@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { EventScoringSettings } from "@/components/event-scoring-settings";
 type Round = {
   name: string;
   groups: number;
@@ -14,7 +15,6 @@ const labels = [
   "Rounds",
   "Groups and matches",
   "Qualification",
-  "Scoring",
   "Roadmap preview",
   "Confirm",
 ];
@@ -46,7 +46,7 @@ export function TournamentWizard({
     );
   }
   function next(e: FormEvent<HTMLFormElement>) {
-    if (step === 7) return;
+    if (step === 6) return;
     e.preventDefault();
     if (
       step === 4 &&
@@ -72,11 +72,13 @@ export function TournamentWizard({
       className="panel space-y-4"
     >
       <header>
-        <p className="text-xs text-indigo-300">Step {step + 1} of 8</p>
+        <p className="text-xs text-indigo-300">
+          Step {step + 1} of {labels.length}
+        </p>
         <h1 className="page-title">Create tournament</h1>
         <h2 className="mt-2 text-lg font-semibold">{labels[step]}</h2>
         <progress
-          max={8}
+          max={labels.length}
           value={step + 1}
           className="mt-2 h-1 w-full accent-indigo-400"
         />
@@ -227,36 +229,7 @@ export function TournamentWizard({
           </p>
         </div>
       )}
-      <div hidden={step !== 5} className="space-y-3">
-        <label>
-          Points per kill
-          <input
-            name="multiplier"
-            type="number"
-            min={0}
-            step="any"
-            defaultValue={1}
-            required={step === 5}
-          />
-        </label>
-        <fieldset>
-          <legend>Placement points</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {Array.from({ length: 12 }, (_, i) => (
-              <label key={i}>
-                Place {i + 1}
-                <input
-                  name={`p${i + 1}`}
-                  type="number"
-                  defaultValue={0}
-                  required={step === 5}
-                />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </div>
-      {step === 6 && (
+      {step === 5 && (
         <ol className="grid gap-2">
           {rounds.map((round, i) => (
             <li key={i} className="rounded-lg bg-slate-950/60 p-3">
@@ -270,12 +243,13 @@ export function TournamentWizard({
           {!rounds.length && <li>Add rounds after creating the draft.</li>}
         </ol>
       )}
-      {step === 7 && (
+      {step === 6 && (
         <p>
           <strong>{name}</strong> · {slots} registered slots · {rounds.length}{" "}
           configured rounds
         </p>
       )}
+      <EventScoringSettings active={step === 6} />
       {message && (
         <p role="alert" className="text-amber-200">
           {message}
@@ -292,7 +266,7 @@ export function TournamentWizard({
           </button>
         )}
         <button type="submit" className="action">
-          {step === 7 ? "Create tournament" : "Continue"}
+          {step === 6 ? "Create tournament" : "Continue"}
         </button>
       </div>
     </form>

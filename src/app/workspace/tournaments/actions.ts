@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { integer, uuidPattern } from "@/lib/events/input";
+import { eventScoring } from "@/lib/events/scoring";
 
 const base = "/workspace/tournaments";
 const payments = ["not_applicable", "pending", "paid"];
@@ -10,20 +11,15 @@ const payments = ["not_applicable", "pending", "paid"];
 export async function createTournament(form: FormData) {
   const { client } = await requireSession();
   const organisation = String(form.get("organisation") ?? "");
-  const points = Array.from({ length: 12 }, (_, i) =>
-    integer(form.get(`p${i + 1}`)),
-  );
+  const scoring = eventScoring(form);
   const name = String(form.get("name") ?? "").trim();
   const slots = integer(form.get("slots"));
-  const multiplier = Number(form.get("multiplier"));
   if (
     !name ||
     name.length > 120 ||
     !slots ||
     slots < 1 ||
-    points.some((p) => p === null) ||
-    !Number.isFinite(multiplier) ||
-    multiplier < 0 ||
+    !scoring ||
     (organisation && !uuidPattern.test(organisation))
   )
     redirect(base + "?notice=invalid");
@@ -40,8 +36,7 @@ export async function createTournament(form: FormData) {
     starts_on: String(form.get("date") ?? ""),
     ends: String(form.get("end") ?? "") || null,
     slots,
-    points,
-    multiplier,
+    ...scoring,
     rounds,
   });
   if (error || typeof data !== "string" || !uuidPattern.test(data))

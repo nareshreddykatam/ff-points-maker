@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 
+import { EventScoringSettings } from "@/components/event-scoring-settings";
 import { SetupRosters } from "./setup-rosters";
 import { parseSlotList, validateSlots } from "@/lib/events/slot-list";
 
 const steps = [
   "Basic details",
-  "Scoring rules",
   "Add teams",
   "Register players",
   "Review and create",
@@ -18,7 +18,6 @@ export function ScrimWizard({
   action: (form: FormData) => Promise<void>;
   draftKey: string;
 }) {
-  const [custom, setCustom] = useState(false);
   const [showTeams, setShowTeams] = useState(false);
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
@@ -26,26 +25,29 @@ export function ScrimWizard({
   const [matches, setMatches] = useState(1);
   const [count, setCount] = useState(2);
   const [teams, setTeams] = useState<string[]>(Array(12).fill(""));
-  const [multiplier, setMultiplier] = useState("1");
   const [pasted, setPasted] = useState("");
   const [message, setMessage] = useState("");
-  const [placement, setPlacement] = useState<string[]>(Array(12).fill("0"));
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const restore = window.setTimeout(() => {
       try {
         const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null");
         if (saved) {
-          setStep(Math.min(saved.step, 3));
+          setStep(
+            Math.max(
+              0,
+              Math.min(
+                saved.wizardVersion === 2 ? saved.step : saved.step - 1,
+                2,
+              ),
+            ),
+          );
           setName(saved.name);
           setDate(saved.date);
           setMatches(saved.matches);
           setCount(saved.count);
           setTeams(saved.teams);
-          setMultiplier(saved.multiplier);
           setPasted(saved.pasted);
-          setCustom(saved.custom);
-          setPlacement(saved.placement);
         }
       } catch {
         /* The wizard works without browser storage. */
@@ -60,38 +62,23 @@ export function ScrimWizard({
       sessionStorage.setItem(
         draftKey,
         JSON.stringify({
+          wizardVersion: 2,
           step,
           name,
           date,
           matches,
           count,
           teams,
-          multiplier,
           pasted,
-          custom,
-          placement,
         }),
       );
     } catch {
       /* Ignore browser storage limitations. */
     }
-  }, [
-    ready,
-    draftKey,
-    step,
-    name,
-    date,
-    matches,
-    count,
-    teams,
-    multiplier,
-    pasted,
-    custom,
-    placement,
-  ]);
+  }, [ready, draftKey, step, name, date, matches, count, teams, pasted]);
 
   function next(event: FormEvent<HTMLFormElement>) {
-    if (step === 4) {
+    if (step === 3) {
       try {
         sessionStorage.removeItem(draftKey);
       } catch {
@@ -102,7 +89,7 @@ export function ScrimWizard({
     event.preventDefault();
     const names = teams.slice(0, count).map((t) => t.trim().toLowerCase());
     if (
-      step === 2 &&
+      step === 1 &&
       (names.includes("") || new Set(names).size !== names.length)
     ) {
       setMessage("Enter a different name for every team.");
@@ -119,11 +106,13 @@ export function ScrimWizard({
       id="create-scrim"
     >
       <header>
-        <p className="text-xs text-indigo-300">Step {step + 1} of 5</p>
+        <p className="text-xs text-indigo-300">
+          Step {step + 1} of {steps.length}
+        </p>
         <h1 className="page-title">Create scrim</h1>
         <h2 className="mt-2 text-lg font-semibold">{steps[step]}</h2>
         <progress
-          max={5}
+          max={steps.length}
           value={step + 1}
           className="mt-2 h-1 w-full accent-indigo-400"
         />
@@ -182,7 +171,7 @@ export function ScrimWizard({
         name="teams"
         value={teams.slice(0, count).join("\n")}
       />
-      <div hidden={step !== 2} className="grid gap-3">
+      <div hidden={step !== 1} className="grid gap-3">
         <label>
           Paste slot list
           <textarea
@@ -308,84 +297,17 @@ export function ScrimWizard({
           </p>
         </details>
       </div>
-      <div hidden={step !== 1} className="space-y-3">
-        <label>
-          Scoring preset
-          <select
-            value={custom ? "custom" : "default"}
-            onChange={(event) => setCustom(event.target.value === "custom")}
-          >
-            <option value="default">Default scoring</option>
-            <option value="custom">Custom scoring</option>
-          </select>
-        </label>
-        {!custom && (
-          <p className="text-sm text-slate-400">
-            1 point per elimination · 0 placement points
-          </p>
-        )}
-        <div hidden={!custom} className="space-y-3">
-          <label>
-            Points per kill
-            <input
-              name="multiplier"
-              disabled={!custom}
-              type="number"
-              min={0}
-              step="any"
-              value={multiplier}
-              onChange={(e) => setMultiplier(e.target.value)}
-              required={custom && step === 1}
-            />
-          </label>
-          <fieldset>
-            <legend className="mb-2 font-semibold">Placement points</legend>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {Array.from({ length: 12 }, (_, i) => (
-                <label key={i}>
-                  Place {i + 1}
-                  <input
-                    name={`p${i + 1}`}
-                    disabled={!custom}
-                    type="number"
-                    value={placement[i]}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setPlacement((current) =>
-                        current.map((points, index) =>
-                          i === index ? value : points,
-                        ),
-                      );
-                    }}
-                    step={1}
-                    required={custom && step === 1}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-      </div>
-      {!custom && (
-        <>
-          <input type="hidden" name="multiplier" value="1" />
-          {Array.from({ length: 12 }, (_, index) => (
-            <input key={index} type="hidden" name={`p${index + 1}`} value="0" />
-          ))}
-        </>
-      )}
-      <div hidden={step !== 3}>
+      <div hidden={step !== 2}>
         <SetupRosters
           key={JSON.stringify(teams.slice(0, count))}
           teams={teams.slice(0, count)}
         />
       </div>
-      {step === 4 && (
+      {step === 3 && (
         <div className="space-y-2">
           <p className="font-bold">{name}</p>
           <p className="text-sm text-slate-300">
-            {date} · {count} teams · {matches} matches ·{" "}
-            {custom ? multiplier : "1"} point(s) per kill
+            {date} · {count} teams · {matches} matches
           </p>
           <ul className="text-sm text-slate-300">
             {teams.slice(0, count).map((team, i) => (
@@ -394,6 +316,7 @@ export function ScrimWizard({
           </ul>
         </div>
       )}
+      <EventScoringSettings active={step === 3} />
       {message && (
         <p role="alert" className="text-amber-200">
           {message}
@@ -410,7 +333,7 @@ export function ScrimWizard({
           </button>
         )}
         <button className="action ml-auto" type="submit">
-          {step === 4 ? "Create scrim" : "Continue"}
+          {step === 3 ? "Create scrim" : "Continue"}
         </button>
       </div>
     </form>

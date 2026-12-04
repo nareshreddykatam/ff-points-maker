@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { integer, uuidPattern } from "@/lib/events/input";
+import { eventScoring } from "@/lib/events/scoring";
 
 import { confirmLobbyRoster } from "./lobby-actions";
 import { validateSlots } from "@/lib/events/slot-list";
@@ -18,11 +19,7 @@ export async function createScrim(organisation: string | null, form: FormData) {
   const teams = String(form.get("teams") ?? "")
     .split(/\r?\n/)
     .map((n) => n.trim());
-  const points = Array.from({ length: 12 }, (_, index) =>
-    integer(form.get(`p${index + 1}`)),
-  );
-  const multiplierRaw = String(form.get("multiplier") ?? "");
-  const multiplier = Number(multiplierRaw);
+  const scoring = eventScoring(form);
   if (
     !name ||
     name.length > 120 ||
@@ -33,10 +30,7 @@ export async function createScrim(organisation: string | null, form: FormData) {
       teams.map((name, index) => ({ name, number: index + 1 })),
       12,
     ).length ||
-    points.some((n) => n === null) ||
-    !multiplierRaw ||
-    !Number.isFinite(multiplier) ||
-    multiplier < 0
+    !scoring
   )
     redirect(home + "?notice=invalid");
   const input = {
@@ -44,8 +38,7 @@ export async function createScrim(organisation: string | null, form: FormData) {
     starts_on: date,
     matches,
     team_names: teams,
-    points,
-    multiplier,
+    ...scoring,
   };
   const { data, error } = organisation
     ? await client.rpc("create_org_scrim", { ...input, target: organisation })
