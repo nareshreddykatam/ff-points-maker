@@ -363,6 +363,13 @@ export function TemplateMappingEditor({
             alt="Synthetic mapping fit check; not an official result"
             className="max-h-96 max-w-full rounded border border-slate-700 object-contain"
           />
+          <a
+            className="secondary"
+            href={sampleUrl}
+            download="template-sample.png"
+          >
+            Download sample PNG
+          </a>
         </>
       )}
     </section>

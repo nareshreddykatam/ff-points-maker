@@ -359,6 +359,8 @@ export async function renderPosterV2(
     for (const field of mapping.text) {
       const row =
         field.source === "row" ? data.rows[field.rowIndex!] : undefined;
+      if (field.source === "row" && !row && mapping.capacity !== undefined)
+        continue;
       if (field.source === "row" && !row)
         throw new MappedPosterRenderError(
           "INSUFFICIENT_ROWS",

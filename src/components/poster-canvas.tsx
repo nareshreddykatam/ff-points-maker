@@ -78,7 +78,6 @@ export function PosterCanvas(props: PosterCanvasProps) {
 function MappedPosterCanvas({
   data,
   kind,
-  downloadTarget,
   mapping,
 }: PosterCanvasProps & { mapping: PosterMappingV2 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -128,7 +127,7 @@ function MappedPosterCanvas({
       aborted = true;
     };
   }, [data, mapping, renderKey]);
-  const filename = `${data.event_name}-${kind}-custom.png`
+  const filename = `${data.event_name}-${kind}-custom`
     .normalize("NFKD")
     .replace(/[^a-z0-9]+/gi, "-")
     .replace(/^-|-$/g, "")
@@ -141,33 +140,11 @@ function MappedPosterCanvas({
     setTimeout(() => URL.revokeObjectURL(url), 300000);
   }
   function download() {
-    const image = canvas.current;
-    if (!blob || !image || completeKey !== renderKey) return;
-    if (downloadTarget) {
-      const form = document.createElement("form");
-      form.method = "post";
-      form.action = `/workspace/posters/${downloadTarget.event}/download`;
-      form.enctype = "multipart/form-data";
-      for (const [name, value] of Object.entries({
-        template: downloadTarget.template,
-        filename,
-        image: image.toDataURL("image/png"),
-      })) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = value;
-        form.append(input);
-      }
-      document.body.append(form);
-      form.submit();
-      form.remove();
-      return;
-    }
+    if (!blob || completeKey !== renderKey) return;
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = filename;
+    link.download = filename + ".png";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
