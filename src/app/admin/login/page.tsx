@@ -12,6 +12,8 @@ const notices: Record<string, string> = {
   invalid: "Check your email and password and try again.",
   denied: "This account does not have Super Admin access.",
   sent: "If this email is registered, open the recovery email in this browser.",
+  "send-error":
+    "The recovery request could not be sent. Wait a moment and try again.",
   updated: "Password updated. Sign in with your new password.",
   "recovery-error":
     "The password could not be updated. Try again or request a fresh link.",

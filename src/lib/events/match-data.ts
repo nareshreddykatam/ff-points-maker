@@ -43,7 +43,7 @@ export async function readMatchExtras(
     client.rpc("group_progress", { target: event }),
     client
       .from("match_screenshot_references")
-      .select("object_path")
+      .select("object_path,removed_at")
       .eq("group_id", group)
       .eq("match_number", match)
       .order("uploaded_at"),
@@ -55,13 +55,22 @@ export async function readMatchExtras(
       .eq("match_number", match)
       .eq("version", version),
   ]);
-  const object = image.data?.object_path ?? legacy;
+  const saved = savedReferences.data ?? [];
+  const removed = new Set(
+    saved
+      .filter((reference) => reference.removed_at)
+      .map((reference) => reference.object_path),
+  );
+  const preferred = image.data?.object_path ?? legacy;
   const paths = [
     ...new Set([
-      ...(object ? [object] : []),
-      ...(savedReferences.data ?? []).map((reference) => reference.object_path),
+      ...(preferred && !removed.has(preferred) ? [preferred] : []),
+      ...saved
+        .filter((reference) => !reference.removed_at)
+        .map((reference) => reference.object_path),
     ]),
   ];
+  const object = paths[0] ?? null;
   const signed = paths.length
     ? await client.storage
         .from("match-screenshots")

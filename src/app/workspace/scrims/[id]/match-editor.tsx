@@ -23,6 +23,7 @@ import {
 import {
   savePlayerResult,
   saveTeamTags,
+  removeEndReference,
   stageScreenshot,
 } from "../player-actions";
 
@@ -321,6 +322,78 @@ export function MatchEditor({
     }
   }
 
+  async function replaceSelectedReference(file: File) {
+    const selected = references.find((item) => item.id === selectedReference);
+    if (!selected || uploading) return;
+    setUploading(true);
+    setMessage("");
+    try {
+      const data = new FormData();
+      data.set("screenshot", file);
+      const uploaded = await stageScreenshot(eventId, groupId, match, data);
+      if (uploaded.error || !uploaded.object) {
+        setMessage(uploaded.error ?? "Could not upload replacement End SS.");
+        return;
+      }
+      const response = selected.object
+        ? await removeEndReference(groupId, match, selected.object)
+        : null;
+      const url = uploaded.url ?? URL.createObjectURL(file);
+      if (!uploaded.url) localUrls.current.add(url);
+      const next = { id: uploaded.object, object: uploaded.object, url };
+      if (response?.error) {
+        setReferences((current) => [...current, next]);
+        setMessage(
+          "New End SS uploaded. The previous reference is still attached.",
+        );
+      } else {
+        if (localUrls.current.delete(selected.url))
+          URL.revokeObjectURL(selected.url);
+        setReferences((current) =>
+          current.map((item) => (item.id === selected.id ? next : item)),
+        );
+        setMessage("End SS replaced.");
+      }
+      selectReference(next.id);
+    } catch {
+      setMessage(
+        "Could not confirm the replacement. Refresh to check the saved End SS list.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removeSelectedReference() {
+    const selected = references.find((item) => item.id === selectedReference);
+    if (!selected || uploading) return;
+    setUploading(true);
+    try {
+      if (selected.object) {
+        const response = await removeEndReference(
+          groupId,
+          match,
+          selected.object,
+        );
+        if (response.error) {
+          setMessage(response.error);
+          return;
+        }
+      }
+      if (localUrls.current.delete(selected.url))
+        URL.revokeObjectURL(selected.url);
+      const remaining = references.filter((item) => item.id !== selected.id);
+      setReferences(remaining);
+      setSelectedReference(remaining[0]?.id ?? null);
+      setZoom(100);
+      setMessage("End SS removed from this match’s reference list.");
+    } catch {
+      setMessage("Could not remove End SS. Check your connection and retry.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   function selectReference(id: string) {
     setSelectedReference(id);
     setZoom(100);
@@ -591,6 +664,32 @@ export function MatchEditor({
               onClick={() => void attachSelectedReference()}
             >
               Attach selected screenshot
+            </button>
+          )}
+          {selectedReference && (
+            <label className="secondary cursor-pointer">
+              Replace selected End SS
+              <input
+                className="sr-only"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploading}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void replaceSelectedReference(file);
+                }}
+              />
+            </label>
+          )}
+          {selectedReference && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={uploading}
+              onClick={() => void removeSelectedReference()}
+            >
+              Remove selected End SS
             </button>
           )}
           {image && (

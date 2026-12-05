@@ -164,3 +164,32 @@ export async function saveTeamTags(event: string, team: string, text: string) {
     };
   return { tags };
 }
+
+export async function removeEndReference(
+  group: string,
+  match: number,
+  object: string,
+) {
+  if (
+    !uuidPattern.test(group) ||
+    !Number.isInteger(match) ||
+    match < 1 ||
+    !object ||
+    object.length > 255
+  )
+    return { error: "Invalid End SS reference." };
+  const { client } = await requireSession();
+  const { error } = await client.rpc("remove_match_screenshot_reference", {
+    target_group: group,
+    match_no: match,
+    object,
+  });
+  return error
+    ? {
+        error:
+          error.code === "42501"
+            ? "You cannot edit End SS for this match."
+            : "Could not remove this reference. Refresh and try again.",
+      }
+    : {};
+}

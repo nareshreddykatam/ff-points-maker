@@ -32,10 +32,12 @@ export async function requestAdminRecovery(form: FormData) {
   const { email } = credentials(form);
   if (!email || email.length > 254) redirect(path + "?notice=invalid");
   const client = await createSupabaseServerClient(true);
-  await client.auth.resetPasswordForEmail(email, {
+  const { error } = await client.auth.resetPasswordForEmail(email, {
     redirectTo: deploymentOrigin() + "/auth/callback?purpose=admin-recovery",
   });
-  redirect(path + "?notice=sent");
+  redirect(
+    error ? path + "?mode=forgot&notice=send-error" : path + "?notice=sent",
+  );
 }
 
 export async function updateAdminPassword(form: FormData) {
