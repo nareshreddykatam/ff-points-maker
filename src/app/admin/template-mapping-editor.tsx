@@ -61,7 +61,7 @@ export function TemplateMappingEditor({
       raw_kills: index,
       kill_points: index * 2,
       total_points: 30 - index,
-      matches_played: 6,
+      matches_played: index % 7,
       slot_number: index + 1,
       player_name: `SAMPLE PLAYER ${index + 1}`,
       player_kills: index,
@@ -188,7 +188,7 @@ export function TemplateMappingEditor({
         <label>
           Field
           <select
-            value={field}
+            value={field === "matches_played" ? "Matches Played (MP)" : field}
             onChange={(e) => setField(e.target.value as PosterFieldV2)}
           >
             {posterFields.map((item) => (

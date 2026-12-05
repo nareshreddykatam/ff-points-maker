@@ -98,8 +98,8 @@ export default async function Scrim({
       .eq("match_number", match)
       .order("version", { ascending: false })
       .limit(25),
-    client.rpc("event_standings", { target: id }),
-    client.rpc("event_standings", {
+    client.rpc("workspace_standings", { target: id }),
+    client.rpc("workspace_standings", {
       target: id,
       target_group: groupId,
       match_no: match,

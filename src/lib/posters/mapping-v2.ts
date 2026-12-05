@@ -240,6 +240,7 @@ export function posterFieldValue(
   data: PosterDataV2,
   row?: RowV2,
 ): string | number | undefined {
+  if (row && field === "rank" && row.rank === null) return "—";
   if (row && row[field] !== undefined && row[field] !== null) {
     const value = row[field];
     return typeof value === "string" && value.trim()

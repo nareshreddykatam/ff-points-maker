@@ -10,6 +10,12 @@ The manual workflow and dedicated admin login went live from 61ddc3e in Vercel d
 - Include organiser, stage, schedule and game in home cards, tournament creation and applicable poster fields. Scrim scheduling is already optional and persists a local time labelled IST. Add remembered organiser details.
 - Complete a clearly marked provisional standings view for incomplete matches. Preserve the approval and qualification gates. The V8 save RPC rejects completion with pending slots. Before retiring the legacy direct RPC paths, verify callers and enforce that invariant across every remaining completion path without breaking existing clients.
 
+## Urgent standings release
+
+- The hosted read-only standings migration 20261205123329 adds roster-first standings, actual Matches Played, pending and absent presentation, and separate completion progress. Official qualification continues to use approved results. The hosted rollback tests cover zero results, a one-team draft, zero-point participation, nine played and three absent, and six-match counts of 6, 5, 4 and 0.
+- The organiser can export the same standings as PNG, Excel or CSV. Chromium verified the one-result, zero-result and varied MP examples at six viewport widths.
+- GFX Templates has a dedicated platform route and uses the existing private artwork, mapping and versioning controls. Full global-upload verification, a category thumbnail gallery and hosted BGMI capacity remain open.
+
 ## Games and graphics
 
 - Add a persisted game preset and a capacity strategy across scoring rules, placement validation, slots, tournament grouping, revisions, rankings, import and exports. Verify BGMI scoring conventions and label any preset configurable. Test Free Fire MAX and the 72-to-36-to-12 regression as well as 16-team BGMI events.

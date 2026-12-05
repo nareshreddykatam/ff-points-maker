@@ -1,11 +1,12 @@
 "use server";
 
+import { posterCategories } from "@/lib/posters/categories";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { integer, uuidPattern } from "@/lib/events/input";
 import { validatePosterMappingV2 } from "@/lib/posters/mapping-v2";
 
-const path = "/admin";
+const path = "/admin/gfx-templates";
 
 export async function saveTemplate(target: string | null, form: FormData) {
   const { client } = await requireSession();
@@ -21,16 +22,7 @@ export async function saveTemplate(target: string | null, form: FormData) {
     text: str("text"),
     category: str("category") || "overall",
   };
-  if (
-    ![
-      "overall",
-      "match",
-      "slots",
-      "players",
-      "qualification",
-      "certificate",
-    ].includes(String(design.category))
-  )
+  if (!Object.hasOwn(posterCategories, String(design.category)))
     redirect(path + "?notice=failed");
   const mappingJson = str("mapping_json");
   if (mappingJson) {

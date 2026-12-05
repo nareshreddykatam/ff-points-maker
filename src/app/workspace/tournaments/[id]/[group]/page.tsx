@@ -87,8 +87,8 @@ export default async function GroupResults({
         .eq("match_number", match)
         .order("version", { ascending: false })
         .limit(25),
-      client.rpc("event_standings", { target: id, target_group: group }),
-      client.rpc("event_standings", {
+      client.rpc("workspace_standings", { target: id, target_group: group }),
+      client.rpc("workspace_standings", {
         target: id,
         target_group: group,
         match_no: match,

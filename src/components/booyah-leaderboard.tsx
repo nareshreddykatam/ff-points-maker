@@ -3,7 +3,10 @@ import type { Standing } from "./standings";
 export function BooyahLeaderboard({ rows }: { rows: Standing[] }) {
   const leaders = rows
     .filter((row) => row.booyahs > 0)
-    .sort((a, b) => b.booyahs - a.booyahs || a.rank - b.rank);
+    .sort(
+      (a, b) =>
+        b.booyahs - a.booyahs || (a.rank ?? Infinity) - (b.rank ?? Infinity),
+    );
   if (!leaders.length) return null;
   return (
     <details className="panel">

@@ -26,7 +26,7 @@ export function isTeamLeaderboard(
 }
 
 type ScoredRow = {
-  rank: number;
+  rank: number | null;
   matches_played?: number;
   raw_kills?: number;
   placement_points?: number;
@@ -41,6 +41,9 @@ export function rankPosterTeams<T extends ScoredRow>(
     .filter(
       (row) => (row.matches_played ?? 0) > 0 && Number.isFinite(row[field]),
     )
-    .sort((a, b) => b[field]! - a[field]! || a.rank - b.rank)
+    .sort(
+      (a, b) =>
+        b[field]! - a[field]! || (a.rank ?? Infinity) - (b.rank ?? Infinity),
+    )
     .map((row, index) => ({ ...row, rank: index + 1 }));
 }

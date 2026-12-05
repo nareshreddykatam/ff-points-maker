@@ -98,7 +98,7 @@ export default async function Tournament({
   )
     throw Error("Tournament data is unavailable.");
   const [overall, leaders] = await Promise.all([
-    client.rpc("event_standings", { target: id }),
+    client.rpc("workspace_standings", { target: id }),
     client.rpc("player_leaderboard", { target: id }),
   ]);
   const owns = event.owner_id === userId || org?.data?.owner_id === userId;

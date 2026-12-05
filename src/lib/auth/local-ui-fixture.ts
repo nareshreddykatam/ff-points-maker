@@ -716,6 +716,118 @@ async function rpc(name: string, args: any) {
     );
   if (name === "player_defaults" || name === "player_leaderboard")
     return ok([]);
+  if (name === "workspace_standings") {
+    const groups = db.groups.filter(
+      (group) =>
+        group.event_id === args.target &&
+        (!args.target_group || group.id === args.target_group) &&
+        (!args.match_no || args.match_no <= group.match_count),
+    );
+    const latest = new Map<string, FixtureState["revisions"][number]>();
+    for (const revision of db.revisions) {
+      if (
+        !groups.some(
+          (group) =>
+            group.id === revision.group_id &&
+            revision.match_number <= group.match_count,
+        ) ||
+        (args.match_no && revision.match_number !== args.match_no) ||
+        (revision.strict_approval &&
+          (!revision.submitted || !revision.approved_at))
+      )
+        continue;
+      const key = revision.group_id + ":" + revision.match_number;
+      if ((latest.get(key)?.version ?? 0) < revision.version)
+        latest.set(key, revision);
+    }
+    const revisions = [...latest.values()];
+    const scheduled = groups.reduce(
+      (sum, group) => sum + (args.match_no ? 1 : group.match_count),
+      0,
+    );
+    const completed = revisions.filter((revision) => revision.submitted).length;
+    const teams = db.teams
+      .filter((team) => team.event_id === args.target && team.active)
+      .map((team) => ({
+        ...team,
+        slot: Math.min(
+          ...db.assignments
+            .filter(
+              (assignment) =>
+                assignment.team_id === team.id &&
+                groups.some((group) => group.id === assignment.group_id),
+            )
+            .map((assignment) => assignment.slot),
+        ),
+      }))
+      .filter(
+        (team) =>
+          !(args.target_group || args.match_no) || Number.isFinite(team.slot),
+      )
+      .sort((a, b) =>
+        a.slot === b.slot ? a.name.localeCompare(b.name) : a.slot - b.slot,
+      );
+    const rows = teams.map((team) => {
+      const results = db.results.filter(
+        (row) =>
+          row.team_id === team.id &&
+          revisions.some(
+            (revision) =>
+              row.group_id === revision.group_id &&
+              row.match_number === revision.match_number &&
+              row.version === revision.version,
+          ),
+      );
+      const absent =
+        args.match_no &&
+        db.match_absences?.some(
+          (row) =>
+            row.team_id === team.id &&
+            revisions.some(
+              (revision) =>
+                row.group_id === revision.group_id &&
+                row.match_number === revision.match_number &&
+                row.version === revision.version,
+            ),
+        );
+      return {
+        rank: null as number | null,
+        team_id: team.id,
+        team_name: team.name,
+        matches_played: results.length,
+        booyahs: results.filter((row) => row.placement === 1).length,
+        placement_points: results.reduce(
+          (sum, row) => sum + row.placement_points,
+          0,
+        ),
+        raw_kills: results.reduce((sum, row) => sum + row.raw_kills, 0),
+        kill_points: results.reduce((sum, row) => sum + row.kill_points, 0),
+        total_points: results.reduce((sum, row) => sum + row.total_points, 0),
+        participation: results.length
+          ? "played"
+          : absent
+            ? "absent"
+            : "pending",
+        matches_completed: completed,
+        matches_scheduled: scheduled,
+      };
+    });
+    const played = rows
+      .filter((row) => row.matches_played)
+      .sort(
+        (a, b) =>
+          b.total_points - a.total_points ||
+          b.raw_kills - a.raw_kills ||
+          b.booyahs - a.booyahs ||
+          b.placement_points - a.placement_points ||
+          a.team_name.localeCompare(b.team_name) ||
+          a.team_id.localeCompare(b.team_id),
+      );
+    played.forEach((row, index) => {
+      row.rank = index + 1;
+    });
+    return ok([...played, ...rows.filter((row) => !row.matches_played)]);
+  }
   if (name === "event_standings")
     return ok(standings(args.target, args.target_group, args.match_no));
   if (name === "set_event_team_tags") {

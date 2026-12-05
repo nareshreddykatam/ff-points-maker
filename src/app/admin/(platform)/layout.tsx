@@ -26,10 +26,16 @@ export default async function PlatformLayout({
           ["Overview", "overview"],
           ["Users", "users"],
           ["Organisations", "organisations"],
-          ["Templates and grants", "templates"],
+          ["GFX Templates", "templates"],
           ["Audit history", "audit"],
         ].map(([label, key]) => (
-          <a className="secondary" key={key} href={`/admin#${key}`}>
+          <a
+            className="secondary"
+            key={key}
+            href={
+              key === "templates" ? "/admin/gfx-templates" : `/admin#${key}`
+            }
+          >
             {label}
           </a>
         ))}
