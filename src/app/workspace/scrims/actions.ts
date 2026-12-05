@@ -15,6 +15,9 @@ export async function createScrim(organisation: string | null, form: FormData) {
   const { client } = await requireSession();
   const name = String(form.get("name") ?? "").trim();
   const date = String(form.get("date") ?? "");
+  const time = String(form.get("time") ?? "");
+  const organiser = String(form.get("organiser") ?? "").trim();
+  const stage = String(form.get("stage") ?? "").trim();
   const matches = integer(form.get("matches"));
   const teams = String(form.get("teams") ?? "")
     .split(/\r?\n/)
@@ -23,7 +26,10 @@ export async function createScrim(organisation: string | null, form: FormData) {
   if (
     !name ||
     name.length > 120 ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    (date !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) ||
+    (time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
+    organiser.length > 120 ||
+    stage.length > 80 ||
     !matches ||
     matches < 1 ||
     validateSlots(
@@ -35,14 +41,16 @@ export async function createScrim(organisation: string | null, form: FormData) {
     redirect(home + "?notice=invalid");
   const input = {
     event_name: name,
-    starts_on: date,
+    starts_on: date || null,
+    starts_at: time || null,
+    organiser,
+    stage,
+    target: organisation,
     matches,
     team_names: teams,
     ...scoring,
   };
-  const { data, error } = organisation
-    ? await client.rpc("create_org_scrim", { ...input, target: organisation })
-    : await client.rpc("create_scrim", input);
+  const { data, error } = await client.rpc("create_scheduled_scrim", input);
   if (error || !data) redirect(home + "?notice=failed");
   const logos = teams
     .map((team, index) => ({ team, file: form.get(`logo-${index}`) }))

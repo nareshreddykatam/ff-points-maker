@@ -57,7 +57,9 @@ export default async function Scrim({
   const [event, group, rules, teams] = await Promise.all([
     client
       .from("events")
-      .select("name,event_date,strict_approval,organisation_id")
+      .select(
+        "name,event_date,organiser_name,stage_name,event_time_ist,strict_approval,organisation_id",
+      )
       .eq("id", id)
       .eq("kind", "scrim")
       .maybeSingle(),
@@ -354,6 +356,9 @@ export default async function Scrim({
                   match={match}
                   version={version}
                   screenshot={extras.screenshot}
+                  savedReferences={extras.references}
+                  savedTags={extras.tags}
+                  savedAbsences={extras.absentTeams}
                   object={extras.object}
                   lineup={extras.lineup}
                   defaults={extras.defaults}
@@ -629,6 +634,18 @@ export default async function Scrim({
       <header className="page-header">
         <div className="min-w-0">
           <h1 className="page-title break-words">{event.data.name}</h1>
+          <p className="text-sm text-slate-300">
+            {[
+              event.data.organiser_name,
+              event.data.stage_name,
+              event.data.event_date,
+              event.data.event_time_ist
+                ? event.data.event_time_ist.slice(0, 5) + " IST"
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
           <p className="mt-2 text-sm text-slate-400">
             {published}/{matchCount} matches complete ·{" "}
             {published === matchCount

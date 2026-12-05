@@ -119,6 +119,30 @@ export function ScrimWizard({
       </header>
       <div hidden={step !== 0} className="grid gap-3 sm:grid-cols-2">
         <label>
+          Organiser name{" "}
+          <input name="organiser" maxLength={120} autoComplete="organization" />
+        </label>
+        <label>
+          Stage (optional){" "}
+          <input name="stage" list="scrim-stages" maxLength={80} />
+        </label>
+        <datalist id="scrim-stages">
+          {[
+            "Daily Scrims",
+            "Qualifiers",
+            "Quarter Finals",
+            "Semi Finals",
+            "Grand Finals",
+          ].map((stage) => (
+            <option value={stage} key={stage} />
+          ))}
+        </datalist>
+        <label>
+          Time (IST, optional) <input name="time" type="time" />
+        </label>
+      </div>
+      <div hidden={step !== 0} className="grid gap-3 sm:grid-cols-2">
+        <label>
           Scrim name
           <input
             name="name"
@@ -129,11 +153,10 @@ export function ScrimWizard({
           />
         </label>
         <label>
-          Date
+          Date (optional)
           <input
             name="date"
             type="date"
-            required={step === 0}
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
@@ -307,7 +330,8 @@ export function ScrimWizard({
         <div className="space-y-2">
           <p className="font-bold">{name}</p>
           <p className="text-sm text-slate-300">
-            {date} · {count} teams · {matches} matches
+            {date ? date + " · " : ""}
+            {count} teams · {matches} matches
           </p>
           <ul className="text-sm text-slate-300">
             {teams.slice(0, count).map((team, i) => (

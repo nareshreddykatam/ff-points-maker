@@ -20,7 +20,11 @@ import {
   type MatchEntry,
   type PlayerSlot,
 } from "@/lib/events/player-entry";
-import { savePlayerResult, stageScreenshot } from "../player-actions";
+import {
+  savePlayerResult,
+  saveTeamTags,
+  stageScreenshot,
+} from "../player-actions";
 
 type PlayerDraft = { id?: string; name: string; kills: string };
 type ScreenshotReference = {
@@ -39,6 +43,9 @@ export function MatchEditor({
   points,
   multiplier,
   screenshot,
+  savedReferences = [],
+  savedTags = {},
+  savedAbsences = [],
   object,
   lineup,
   defaults,
@@ -52,6 +59,9 @@ export function MatchEditor({
   points: number[];
   multiplier: number;
   screenshot: string | null;
+  savedReferences?: { object: string; url: string }[];
+  savedTags?: Record<string, string[]>;
+  savedAbsences?: string[];
   object: string | null;
   lineup: LineupRow[];
   defaults: LineupRow[];
@@ -78,7 +88,18 @@ export function MatchEditor({
           : null,
       })),
   );
-  const [participants, setParticipants] = useState(roster.map((t) => t.id));
+  const [participants, setParticipants] = useState(() =>
+    roster
+      .filter(
+        (t) =>
+          (t.slot != null || t.placement != null) &&
+          !savedAbsences.includes(t.id),
+      )
+      .map((t) => t.id),
+  );
+  const [teamTags, setTeamTags] = useState(savedTags);
+  const [tagInput, setTagInput] = useState("");
+  const [savingTags, setSavingTags] = useState(false);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [team, setTeam] = useState<TeamEntry | null>(null);
@@ -92,12 +113,14 @@ export function MatchEditor({
   const [verificationReason, setVerificationReason] = useState("");
   const [review, setReview] = useState(false);
   const [references, setReferences] = useState<ScreenshotReference[]>(() =>
-    screenshot
-      ? [{ id: "saved", url: screenshot, object: object ?? undefined }]
-      : [],
+    savedReferences.length
+      ? savedReferences.map((item) => ({ ...item, id: item.object }))
+      : screenshot
+        ? [{ id: "saved", url: screenshot, object: object ?? undefined }]
+        : [],
   );
   const [selectedReference, setSelectedReference] = useState<string | null>(
-    screenshot ? "saved" : null,
+    savedReferences[0]?.object ?? (screenshot ? "saved" : null),
   );
   const image =
     references.find((item) => item.id === selectedReference)?.url ?? null;
@@ -119,6 +142,9 @@ export function MatchEditor({
   const completed = results.filter((row) =>
     participants.includes(row.team_id),
   ).length;
+  const absentTeams = roster
+    .filter((t) => t.slot != null && !participants.includes(t.id))
+    .map((t) => t.id);
   const all = participants.length > 0 && completed === participants.length;
   const submissionBlocker = matchSubmissionBlocker({
     complete: all,
@@ -160,10 +186,18 @@ export function MatchEditor({
         ]
       : [];
   };
+  const matchingTags = (id: string) =>
+    query.trim()
+      ? (teamTags[id] ?? []).filter((tag) =>
+          tag.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+      : [];
   const visibleTeams = sorted.filter(
     (t) =>
       participants.includes(t.id) &&
-      (matchesTeamSearch(t, query) || matchingPlayerNames(t.id).length > 0),
+      (matchesTeamSearch(t, query) ||
+        matchingPlayerNames(t.id).length > 0 ||
+        matchingTags(t.id).length > 0),
   );
 
   function select(item: TeamEntry) {
@@ -171,6 +205,7 @@ export function MatchEditor({
     const defaultsForTeam = lineupForTeam(item.id, [], defaults);
     const hasRoster = defaultsForTeam.some((p) => p.name.trim());
     setTeam(item);
+    setTagInput((teamTags[item.id] ?? []).join(", "));
     setPlacement(saved?.placement ?? 0);
     setQuery("");
     setSearching(false);
@@ -374,6 +409,7 @@ export function MatchEditor({
         rows,
         path,
         final && strictApproval ? verificationReason : undefined,
+        absentTeams,
       );
       if (response.error) {
         setMessage(response.error);
@@ -679,6 +715,50 @@ export function MatchEditor({
           </div>
         ) : team ? (
           <div className="space-y-4">
+            <details>
+              <summary className="cursor-pointer">Player tags</summary>
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <label className="min-w-0 flex-1">
+                  Tags (comma separated)
+                  <input
+                    value={tagInput}
+                    onChange={(event) => setTagInput(event.target.value)}
+                    maxLength={600}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="secondary min-h-11"
+                  disabled={savingTags}
+                  onClick={async () => {
+                    setSavingTags(true);
+                    try {
+                      const saved = await saveTeamTags(
+                        eventId,
+                        team.id,
+                        tagInput,
+                      );
+                      if (saved.error) setMessage(saved.error);
+                      else {
+                        setTeamTags((previous) => ({
+                          ...previous,
+                          [team.id]: saved.tags ?? [],
+                        }));
+                        setMessage("Player tags saved.");
+                      }
+                    } catch {
+                      setMessage(
+                        "Could not save player tags. Check your connection and retry.",
+                      );
+                    } finally {
+                      setSavingTags(false);
+                    }
+                  }}
+                >
+                  {savingTags ? "Saving…" : "Save tags"}
+                </button>
+              </div>
+            </details>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <TeamLogo url={team.logo} />
@@ -933,6 +1013,16 @@ export function MatchEditor({
                       <span>
                         {item.slot == null ? "Unassigned" : "Slot " + item.slot}{" "}
                         · {item.name}
+                        {matchingTags(item.id).length > 0 && (
+                          <small className="block text-orange-300">
+                            {matchingTags(item.id).join(", ")}
+                          </small>
+                        )}
+                        {matchingPlayerNames(item.id).length > 0 && (
+                          <small className="block text-orange-300">
+                            {matchingPlayerNames(item.id).join(", ")}
+                          </small>
+                        )}
                       </span>
                       {results.some((row) => row.team_id === item.id) ? (
                         <span className="flex gap-1 text-xs text-emerald-300">
@@ -956,7 +1046,7 @@ export function MatchEditor({
             )}
             <details className="rounded-lg border border-slate-800 p-3">
               <summary className="cursor-pointer text-sm font-semibold">
-                Participating teams
+                Match participation
               </summary>
               <div className="mt-3 grid gap-3">
                 {sorted.map((item) => (
@@ -964,7 +1054,10 @@ export function MatchEditor({
                     <input
                       type="checkbox"
                       checked={participants.includes(item.id)}
-                      disabled={results.some((row) => row.team_id === item.id)}
+                      disabled={
+                        item.slot == null ||
+                        results.some((row) => row.team_id === item.id)
+                      }
                       onChange={(e) =>
                         setParticipants((previous) =>
                           e.target.checked
@@ -976,25 +1069,57 @@ export function MatchEditor({
                     <span>
                       {item.slot == null ? "Unassigned" : "Slot " + item.slot} ·{" "}
                       {item.name}
-                      {matchingPlayerNames(item.id).length > 0 && (
-                        <small className="block text-orange-300">
-                          {matchingPlayerNames(item.id).join(", ")}
-                        </small>
-                      )}
                     </span>
                     <span className="ml-auto text-xs text-slate-400">
                       {results.some((row) => row.team_id === item.id)
-                        ? "Saved"
-                        : "Incomplete"}
+                        ? "Played"
+                        : item.slot == null
+                          ? "Unassigned"
+                          : participants.includes(item.id)
+                            ? "Pending"
+                            : "Absent"}
                     </span>
                   </label>
                 ))}
               </div>
             </details>
+            <p className="text-sm text-slate-300">
+              {roster.length} registered · {completed} played ·{" "}
+              {absentTeams.length} absent · {participants.length - completed}{" "}
+              pending
+            </p>
+            {!all && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || uploading || !completed}
+                  onClick={() => void save()}
+                >
+                  Save incomplete match
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || !completed}
+                  onClick={() =>
+                    setParticipants(
+                      roster
+                        .filter((item) =>
+                          results.some((row) => row.team_id === item.id),
+                        )
+                        .map((item) => item.id),
+                    )
+                  }
+                >
+                  Mark remaining teams absent
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className="action"
-              disabled={!all}
+              disabled={!all || busy || uploading}
               onClick={() =>
                 strictApproval ? setReview(true) : void save(false, true)
               }

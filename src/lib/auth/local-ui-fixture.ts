@@ -10,7 +10,10 @@ type FixtureEvent = {
   id: string;
   name: string;
   kind: "scrim" | "tournament";
-  event_date: string;
+  event_date: string | null;
+  organiser_name?: string;
+  stage_name?: string;
+  event_time_ist?: string;
   published_at: string | null;
   owner_id: string;
   organisation_id: null;
@@ -33,6 +36,7 @@ type FixtureTeam = {
   name: string;
   active: boolean;
   logo_path: string | null;
+  player_tags?: string[];
 };
 type FixtureRow = {
   team_id: string;
@@ -91,6 +95,13 @@ type FixtureState = {
     object_path: string;
   }[];
   assets: Map<string, string>;
+  match_absences?: {
+    group_id: string;
+    match_number: number;
+    version: number;
+    team_id: string;
+  }[];
+  match_screenshot_references?: FixtureState["screenshots"];
 };
 
 const stateKey = Symbol.for("ffpm.localUiFixture.v1");
@@ -452,6 +463,9 @@ function makeEvent(args: any) {
     name: args.event_name,
     kind: "scrim",
     event_date: args.starts_on,
+    organiser_name: args.organiser,
+    stage_name: args.stage,
+    event_time_ist: args.starts_at,
     published_at: null,
     owner_id: localUiFixtureUserId,
     organisation_id: null,
@@ -491,6 +505,7 @@ function saveRows(
   rows: FixtureRow[],
   submit: boolean,
   screenshot: string | null,
+  absent: string[] = [],
 ) {
   const db = state();
   const group = db.groups.find((g) => g.id === groupId);
@@ -505,8 +520,12 @@ function saveRows(
     return err("Placements must be unique.", "23505");
   if (
     submit &&
-    (rows.length !==
-      db.assignments.filter((a) => a.group_id === groupId).length ||
+    (db.assignments.some(
+      (a) =>
+        a.group_id === groupId &&
+        !absent.includes(a.team_id) &&
+        !rows.some((row) => row.team_id === a.team_id),
+    ) ||
       rows.some(
         (r) =>
           !Number.isInteger(r.placement) ||
@@ -606,6 +625,9 @@ async function rpc(name: string, args: any) {
       name: args.event_name,
       kind: "tournament",
       event_date: args.starts_on,
+      organiser_name: args.organiser,
+      stage_name: args.stage,
+      event_time_ist: args.starts_at,
       ends_on: args.ends,
       registered_slots: args.slots,
       published_at: null,
@@ -640,7 +662,11 @@ async function rpc(name: string, args: any) {
     persist(db);
     return ok(id);
   }
-  if (name === "create_scrim" || name === "create_org_scrim")
+  if (
+    name === "create_scrim" ||
+    name === "create_org_scrim" ||
+    name === "create_scheduled_scrim"
+  )
     return ok(makeEvent(args));
   if (name === "tournament_slot_export") {
     const rounds = (db.tournament_rounds ?? [])
@@ -692,6 +718,38 @@ async function rpc(name: string, args: any) {
     return ok([]);
   if (name === "event_standings")
     return ok(standings(args.target, args.target_group, args.match_no));
+  if (name === "set_event_team_tags") {
+    const team = db.teams.find(
+      (item) => item.id === args.team && item.event_id === args.target,
+    );
+    if (!team) return err("Team unavailable.");
+    team.player_tags = args.tags;
+    persist(db);
+    return ok(null);
+  }
+  if (name === "save_manual_match") {
+    const result = saveRows(
+      args.target_group,
+      args.match_no,
+      args.expected_version,
+      args.rows,
+      args.finalize,
+      args.screenshot,
+      args.absent,
+    );
+    if (result.error) return result;
+    const saved = state();
+    saved.match_absences ??= [];
+    for (const team_id of args.absent)
+      saved.match_absences.push({
+        group_id: args.target_group,
+        match_number: args.match_no,
+        version: result.data!,
+        team_id,
+      });
+    persist(saved);
+    return result;
+  }
   if (name === "save_player_match" || name === "submit_verified_player_match")
     return saveRows(
       args.target_group,
@@ -702,6 +760,20 @@ async function rpc(name: string, args: any) {
       args.screenshot ?? null,
     );
   if (name === "attach_match_screenshot") {
+    db.match_screenshot_references ??= [];
+    if (
+      !db.match_screenshot_references.some(
+        (ref) =>
+          ref.group_id === args.target_group &&
+          ref.match_number === args.match_no &&
+          ref.object_path === args.object,
+      )
+    )
+      db.match_screenshot_references.push({
+        group_id: args.target_group,
+        match_number: args.match_no,
+        object_path: args.object,
+      });
     db.screenshots = db.screenshots.filter(
       (r) =>
         !(r.group_id === args.target_group && r.match_number === args.match_no),
@@ -818,6 +890,7 @@ export function createLocalUiFixtureClient() {
           createSignedUrls: async (paths: string[]) =>
             ok(
               paths.map((path) => ({
+                path,
                 signedUrl: state().assets.get(path) ?? "",
               })),
             ),

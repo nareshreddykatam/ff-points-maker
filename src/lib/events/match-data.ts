@@ -10,35 +10,68 @@ export async function readMatchExtras(
   version: number,
   legacy: string | null,
 ) {
-  const [lineup, defaults, image, leaders, branding, progress] =
-    await Promise.all([
-      client
-        .from("match_lineups")
-        .select("team_id,slot,player_id,player_name,kills")
-        .eq("group_id", group)
-        .eq("match_number", match)
-        .eq("version", version),
-      client.rpc("player_defaults", { target: event }),
-      client
-        .from("match_screenshot_latest")
-        .select("object_path")
-        .eq("group_id", group)
-        .eq("match_number", match)
-        .maybeSingle(),
-      client.rpc("player_leaderboard", { target: event, target_group: group }),
-      client
-        .from("event_teams")
-        .select("id,logo_path")
-        .eq("event_id", event)
-        .not("logo_path", "is", null),
-      client.rpc("group_progress", { target: event }),
-    ]);
+  const [
+    lineup,
+    defaults,
+    image,
+    leaders,
+    branding,
+    progress,
+    savedReferences,
+    taggedTeams,
+    absenceRows,
+  ] = await Promise.all([
+    client
+      .from("match_lineups")
+      .select("team_id,slot,player_id,player_name,kills")
+      .eq("group_id", group)
+      .eq("match_number", match)
+      .eq("version", version),
+    client.rpc("player_defaults", { target: event }),
+    client
+      .from("match_screenshot_latest")
+      .select("object_path")
+      .eq("group_id", group)
+      .eq("match_number", match)
+      .maybeSingle(),
+    client.rpc("player_leaderboard", { target: event, target_group: group }),
+    client
+      .from("event_teams")
+      .select("id,logo_path")
+      .eq("event_id", event)
+      .not("logo_path", "is", null),
+    client.rpc("group_progress", { target: event }),
+    client
+      .from("match_screenshot_references")
+      .select("object_path")
+      .eq("group_id", group)
+      .eq("match_number", match)
+      .order("uploaded_at"),
+    client.from("event_teams").select("id,player_tags").eq("event_id", event),
+    client
+      .from("match_absences")
+      .select("team_id")
+      .eq("group_id", group)
+      .eq("match_number", match)
+      .eq("version", version),
+  ]);
   const object = image.data?.object_path ?? legacy;
-  const signed = object
+  const paths = [
+    ...new Set([
+      ...(object ? [object] : []),
+      ...(savedReferences.data ?? []).map((reference) => reference.object_path),
+    ]),
+  ];
+  const signed = paths.length
     ? await client.storage
         .from("match-screenshots")
-        .createSignedUrl(object, 600)
+        .createSignedUrls(paths, 600)
     : null;
+  const references = (signed?.data ?? []).flatMap((item) =>
+    item.path && item.signedUrl
+      ? [{ object: item.path, url: item.signedUrl }]
+      : [],
+  );
   const assets = branding.data ?? [];
   const urls = assets.length
     ? await client.storage.from("event-branding").createSignedUrls(
@@ -48,7 +81,15 @@ export async function readMatchExtras(
     : null;
   return {
     object,
-    screenshot: signed?.data?.signedUrl ?? null,
+    screenshot: references.find((item) => item.object === object)?.url ?? null,
+    references,
+    absentTeams: (absenceRows.data ?? []).map((item) => item.team_id as string),
+    tags: Object.fromEntries(
+      (taggedTeams.data ?? []).map((team) => [
+        team.id,
+        (team.player_tags ?? []) as string[],
+      ]),
+    ),
     lineup: (lineup.data ?? []) as LineupRow[],
     defaults: (defaults.data ?? []) as LineupRow[],
     leaders: leaders.data ?? [],

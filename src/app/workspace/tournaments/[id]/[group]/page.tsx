@@ -233,6 +233,9 @@ export default async function GroupResults({
                 match={match}
                 version={version}
                 screenshot={extras.screenshot}
+                savedReferences={extras.references}
+                savedTags={extras.tags}
+                savedAbsences={extras.absentTeams}
                 object={extras.object}
                 lineup={extras.lineup}
                 defaults={extras.defaults}

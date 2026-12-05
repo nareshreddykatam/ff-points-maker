@@ -59,6 +59,7 @@ export async function savePlayerResult(
   rows: MatchEntry[],
   object: string | null,
   verificationReason?: string,
+  absent: string[] = [],
 ) {
   const { client } = await requireSession();
   if (
@@ -105,44 +106,18 @@ export async function savePlayerResult(
       verificationReason.trim().length > 500)
   )
     return { error: "Enter a verification reason." };
-  if (finalize && !verificationReason) {
-    const groupResult = await client
-      .from("event_groups")
-      .select("event_id")
-      .eq("id", group)
-      .single();
-    const event =
-      groupResult.data &&
-      (await client
-        .from("events")
-        .select("strict_approval")
-        .eq("id", groupResult.data.event_id)
-        .single());
-    if (!event || event.error || event.data.strict_approval)
-      return {
-        error: "Enter a verification reason for this strict approval match.",
-      };
-    verificationReason = "Manual match saved by the organiser.";
-  }
-  const values = {
+  if (absent.length > 12 || absent.some((id) => !uuidPattern.test(id)))
+    return { error: "Check the absent teams." };
+  const { data, error } = await client.rpc("save_manual_match", {
     target_group: group,
     match_no: match,
     expected_version: version,
     finalize,
     rows,
     screenshot: object,
-  };
-  const { data, error } =
-    finalize && verificationReason
-      ? await client.rpc("submit_verified_player_match", {
-          target_group: group,
-          match_no: match,
-          expected_version: version,
-          rows,
-          screenshot: object,
-          reason: verificationReason,
-        })
-      : await client.rpc("save_player_match", values);
+    absent,
+    reason: verificationReason ?? null,
+  });
   if (error)
     return {
       error:
@@ -163,4 +138,29 @@ export async function savePlayerResult(
     .eq("match_number", match)
     .eq("version", data);
   return { version: Number(data), identities: attached.data ?? [] };
+}
+
+export async function saveTeamTags(event: string, team: string, text: string) {
+  if (!uuidPattern.test(event) || !uuidPattern.test(team) || text.length > 600)
+    return { error: "Check the team and its tags." };
+  const tags = text
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  if (tags.length > 12 || tags.some((tag) => tag.length > 40))
+    return { error: "Use up to 12 tags, each 40 characters or shorter." };
+  const { client } = await requireSession();
+  const { error } = await client.rpc("set_event_team_tags", {
+    target: event,
+    team,
+    tags,
+  });
+  if (error)
+    return {
+      error:
+        error.code === "42501"
+          ? "You do not have permission to edit team tags."
+          : "Could not save team tags. Try again.",
+    };
+  return { tags };
 }
