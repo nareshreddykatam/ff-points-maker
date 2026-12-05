@@ -1,4 +1,5 @@
 "use server";
+import { recognitionEnabled } from "@/lib/events/recognition-feature";
 import { requireSession } from "@/lib/auth/session";
 import { uuidPattern } from "@/lib/events/input";
 import type { MatchEntry } from "@/lib/events/player-entry";
@@ -12,6 +13,7 @@ export async function uploadRecognition(
   form: FormData,
   reuseSource = false,
 ) {
+  if (!recognitionEnabled) throw Error("Recognition is unavailable.");
   const { client, userId } = await requireSession();
   const file = form.get("screenshot");
   if (
@@ -73,6 +75,7 @@ export async function recordRecognition(
   status: "ready" | "failed",
   matches: unknown = [],
 ) {
+  if (!recognitionEnabled) throw Error("Recognition is unavailable.");
   const { client } = await requireSession();
   if (
     !uuidPattern.test(id) ||
@@ -102,6 +105,7 @@ export async function approveRecognized(
     verification_note: string;
   }[],
 ) {
+  if (!recognitionEnabled) throw Error("Recognition is unavailable.");
   const { client } = await requireSession();
   if (
     !uuidPattern.test(group) ||
@@ -159,6 +163,7 @@ export async function saveRecognitionReviewDraft(
 ) {
   if (!uuidPattern.test(job) || !isRecognitionReviewDraft(edits))
     return { error: "Check the review draft." };
+  if (!recognitionEnabled) throw Error("Recognition is unavailable.");
   const { client } = await requireSession();
   const { error } = await client.rpc("save_recognition_review_draft", {
     target: job,

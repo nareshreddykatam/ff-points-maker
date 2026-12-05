@@ -1,3 +1,4 @@
+import { recognitionEnabled } from "@/lib/events/recognition-feature";
 import { loadRecognition } from "@/lib/events/recognition-data";
 import { RecognitionWorkspace } from "../../../scrims/[id]/recognition-workspace";
 import { MatchSelector } from "@/components/match-selector";
@@ -185,43 +186,45 @@ export default async function GroupResults({
       />
       {can("enter_points") && (!submission || can("edit_results")) && (
         <div className="space-y-4">
-          <RecognitionWorkspace
-            key={`${id}-${match}-${version}`}
-            event={id}
-            group={group}
-            match={match}
-            version={version}
-            points={rules.data.placement}
-            multiplier={rules.data.kill_multiplier}
-            {...recognition}
-            previous={roster
-              .filter(
-                (row) =>
-                  row.selected && row.placement !== null && row.kills !== null,
-              )
-              .map((row) => ({
-                team_id: row.id,
-                placement: row.placement!,
-                kills: row.kills,
-                players: extras.lineup.some(
-                  (player) => player.team_id === row.id,
+          {recognitionEnabled && (
+            <RecognitionWorkspace
+              key={`${id}-${match}-${version}`}
+              event={id}
+              group={group}
+              match={match}
+              version={version}
+              points={rules.data.placement}
+              multiplier={rules.data.kill_multiplier}
+              {...recognition}
+              previous={roster
+                .filter(
+                  (row) =>
+                    row.selected &&
+                    row.placement !== null &&
+                    row.kills !== null,
                 )
-                  ? extras.lineup
-                      .filter((player) => player.team_id === row.id)
-                      .map((player) => ({
-                        id: player.player_id,
-                        name: player.player_name,
-                        kills: player.kills ?? 0,
-                        slot: player.slot,
-                      }))
-                  : null,
-              }))}
-            tournament
-          />
+                .map((row) => ({
+                  team_id: row.id,
+                  placement: row.placement!,
+                  kills: row.kills,
+                  players: extras.lineup.some(
+                    (player) => player.team_id === row.id,
+                  )
+                    ? extras.lineup
+                        .filter((player) => player.team_id === row.id)
+                        .map((player) => ({
+                          id: player.player_id,
+                          name: player.player_name,
+                          kills: player.kills ?? 0,
+                          slot: player.slot,
+                        }))
+                    : null,
+                }))}
+              tournament
+            />
+          )}
           <details className="panel">
-            <summary className="cursor-pointer font-bold">
-              Manual score entry
-            </summary>
+            <summary className="cursor-pointer font-bold">Points Entry</summary>
             <div className="mt-3">
               <MatchEditor
                 strictApproval={event.data.strict_approval}

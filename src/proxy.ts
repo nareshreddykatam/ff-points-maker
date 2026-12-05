@@ -1,3 +1,4 @@
+import { recognitionEnabled } from "@/lib/events/recognition-feature";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 import { readSupabaseConfig } from "@/lib/supabase/config";
@@ -7,6 +8,13 @@ import { sharedWorkspaceRoute } from "@/lib/auth/shared-workspace-policy";
 import { canUseLocalUiFixture } from "@/lib/auth/local-ui-fixture-policy";
 
 export async function proxy(request: NextRequest) {
+  if (
+    /^\/(recognition-models|recognition-runtime)(\/|$)/.test(
+      request.nextUrl.pathname,
+    ) &&
+    !recognitionEnabled
+  )
+    return new NextResponse(null, { status: 404 });
   request.headers.delete("x-ff-shared-workspace");
   request.headers.delete("x-ff-admin-session");
   request.headers.delete("x-ff-local-demo-role");
@@ -42,6 +50,7 @@ export async function proxy(request: NextRequest) {
     return response;
   }
   const pathname = request.nextUrl.pathname;
+  if (pathname === "/admin/login") return NextResponse.next({ request });
   const adminArea = pathname === "/admin" || pathname.startsWith("/admin/");
   if (!adminArea && !sharedWorkspaceRoute("1", pathname))
     return NextResponse.next({ request });

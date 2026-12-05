@@ -1,4 +1,5 @@
 "use client";
+import { recognitionEnabled } from "@/lib/events/recognition-feature";
 
 import { useState } from "react";
 import {
@@ -56,27 +57,29 @@ export function SetupRosters({ teams }: { teams: string[] }) {
 
   return (
     <div className="space-y-3">
-      <label>
-        Upload lobby screenshots
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          disabled={busy}
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            if (
-              files.length > 6 ||
-              files.some((file) => file.size > 10 * 1024 * 1024)
-            ) {
-              setStatus("Choose up to six screenshots, each under 10 MB.");
-            } else if (files.length) {
-              void readLobby(files);
-            }
-            event.target.value = "";
-          }}
-        />
-      </label>
+      {recognitionEnabled && (
+        <label>
+          Upload lobby screenshots
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            disabled={busy}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              if (
+                files.length > 6 ||
+                files.some((file) => file.size > 10 * 1024 * 1024)
+              ) {
+                setStatus("Choose up to six screenshots, each under 10 MB.");
+              } else if (files.length) {
+                void readLobby(files);
+              }
+              event.target.value = "";
+            }}
+          />
+        </label>
+      )}
       <p className="text-sm text-slate-400" role="status">
         {status || "You can also register players after creating the scrim."}
       </p>

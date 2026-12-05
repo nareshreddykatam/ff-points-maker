@@ -8,7 +8,7 @@ export default async function PlatformLayout({
 }: {
   children: ReactNode;
 }) {
-  const { client } = await requireSession();
+  const { client } = await requireSession("/admin/login");
   const { data } = await client.rpc("is_platform_admin");
   if (data !== true) notFound();
   return (

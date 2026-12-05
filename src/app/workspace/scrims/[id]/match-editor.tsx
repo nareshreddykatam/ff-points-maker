@@ -123,7 +123,7 @@ export function MatchEditor({
   const submissionBlocker = matchSubmissionBlocker({
     complete: all,
     uploading,
-    reason: verificationReason,
+    reason: strictApproval ? verificationReason : "Manual match saved",
     requiresEvidence: strictApproval,
     hasScreenshot: Boolean(path),
     hasPlayerBreakdowns: results
@@ -144,8 +144,26 @@ export function MatchEditor({
   const placementPoints = points[placement - 1] ?? 0;
   const prior = results.find((row) => row.team_id === team?.id);
   const legacy = prior?.players === null && prior.kills !== null;
+  const matchingPlayerNames = (id: string) => {
+    const term = query.trim().toLowerCase();
+    return term
+      ? [
+          ...new Set(
+            defaults
+              .filter(
+                (player) =>
+                  player.team_id === id &&
+                  player.player_name.toLowerCase().includes(term),
+              )
+              .map((player) => player.player_name),
+          ),
+        ]
+      : [];
+  };
   const visibleTeams = sorted.filter(
-    (t) => participants.includes(t.id) && matchesTeamSearch(t, query),
+    (t) =>
+      participants.includes(t.id) &&
+      (matchesTeamSearch(t, query) || matchingPlayerNames(t.id).length > 0),
   );
 
   function select(item: TeamEntry) {
@@ -355,7 +373,7 @@ export function MatchEditor({
         final,
         rows,
         path,
-        final ? verificationReason : undefined,
+        final && strictApproval ? verificationReason : undefined,
       );
       if (response.error) {
         setMessage(response.error);
@@ -390,7 +408,7 @@ export function MatchEditor({
         if (item) select(item);
         else {
           setTeam(null);
-          setReview(true);
+          setReview(strictApproval);
         }
       } else {
         setTeam(null);
@@ -480,7 +498,7 @@ export function MatchEditor({
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="panel space-y-3 xl:sticky xl:top-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Match screenshot</h2>
+          <h2 className="text-lg font-bold">End SS</h2>
           <button
             type="button"
             className="icon-action"
@@ -515,7 +533,7 @@ export function MatchEditor({
         )}
         <div className="flex flex-wrap gap-2">
           <label className="secondary cursor-pointer">
-            <ImagePlus size={17} /> Add screenshot references
+            <ImagePlus size={17} /> Add End SS
             <input
               className="sr-only"
               type="file"
@@ -621,15 +639,19 @@ export function MatchEditor({
                   </li>
                 ))}
             </ul>
-            <label>
-              Verification reason (8–500 characters)
-              <textarea
-                value={verificationReason}
-                maxLength={500}
-                aria-describedby="match-submission-requirements"
-                onChange={(event) => setVerificationReason(event.target.value)}
-              />
-            </label>
+            {strictApproval && (
+              <label>
+                Verification reason (8–500 characters)
+                <textarea
+                  value={verificationReason}
+                  maxLength={500}
+                  aria-describedby="match-submission-requirements"
+                  onChange={(event) =>
+                    setVerificationReason(event.target.value)
+                  }
+                />
+              </label>
+            )}
             <p
               id="match-submission-requirements"
               className="text-sm text-slate-300"
@@ -883,14 +905,14 @@ export function MatchEditor({
         ) : (
           <>
             <label className="relative">
-              <span className="sr-only">Search team name or slot</span>
+              <span className="sr-only">Search team, tag or slot</span>
               <Search
                 size={18}
                 className="absolute top-3 left-3 text-slate-400"
               />
               <input
                 className="w-full pl-10!"
-                placeholder="Search team name or slot..."
+                placeholder="Search team, tag or slot..."
                 value={query}
                 onFocus={() => setSearching(true)}
                 onChange={(e) => {
@@ -954,6 +976,11 @@ export function MatchEditor({
                     <span>
                       {item.slot == null ? "Unassigned" : "Slot " + item.slot} ·{" "}
                       {item.name}
+                      {matchingPlayerNames(item.id).length > 0 && (
+                        <small className="block text-orange-300">
+                          {matchingPlayerNames(item.id).join(", ")}
+                        </small>
+                      )}
                     </span>
                     <span className="ml-auto text-xs text-slate-400">
                       {results.some((row) => row.team_id === item.id)
@@ -968,9 +995,11 @@ export function MatchEditor({
               type="button"
               className="action"
               disabled={!all}
-              onClick={() => setReview(true)}
+              onClick={() =>
+                strictApproval ? setReview(true) : void save(false, true)
+              }
             >
-              Review and submit match
+              {busy ? "Saving…" : "Save Match"}
             </button>
           </>
         )}

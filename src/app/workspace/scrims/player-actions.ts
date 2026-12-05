@@ -99,11 +99,31 @@ export async function savePlayerResult(
     return { error: "Check team placements and player names and kills." };
   if (
     finalize &&
+    verificationReason !== undefined &&
     (!verificationReason ||
       verificationReason.trim().length < 8 ||
       verificationReason.trim().length > 500)
   )
     return { error: "Enter a verification reason." };
+  if (finalize && !verificationReason) {
+    const groupResult = await client
+      .from("event_groups")
+      .select("event_id")
+      .eq("id", group)
+      .single();
+    const event =
+      groupResult.data &&
+      (await client
+        .from("events")
+        .select("strict_approval")
+        .eq("id", groupResult.data.event_id)
+        .single());
+    if (!event || event.error || event.data.strict_approval)
+      return {
+        error: "Enter a verification reason for this strict approval match.",
+      };
+    verificationReason = "Manual match saved by the organiser.";
+  }
   const values = {
     target_group: group,
     match_no: match,

@@ -7,6 +7,8 @@ export async function GET(request: Request) {
   const code = new URL(request.url).searchParams.get("code");
   const adminReset =
     new URL(request.url).searchParams.get("purpose") === "admin-reset";
+  const adminRecovery =
+    new URL(request.url).searchParams.get("purpose") === "admin-recovery";
   if (adminReset) await setupEmail();
   const origin = adminReset ? "http://127.0.0.1:3012" : deploymentOrigin();
   const respond = (path: string) =>
@@ -18,8 +20,16 @@ export async function GET(request: Request) {
     const { error } = await client.auth.exchangeCodeForSession(code);
     if (!error)
       return respond(
-        adminReset ? "/login/admin-setup?state=reset-password" : "/workspace",
+        adminReset
+          ? "/login/admin-setup?state=reset-password"
+          : adminRecovery
+            ? "/admin/login?notice=recovery"
+            : "/workspace",
       );
   }
-  return respond("/login?notice=callback");
+  return respond(
+    adminRecovery
+      ? "/admin/login?mode=forgot&notice=recovery-error"
+      : "/login?notice=callback",
+  );
 }

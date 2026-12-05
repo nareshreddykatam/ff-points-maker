@@ -12,7 +12,7 @@ import {
   localUiFixtureUserId,
 } from "./local-ui-fixture";
 
-export async function requireSession() {
+export async function requireSession(loginPath = "/login") {
   const request = await headers();
   if (
     canUseLocalUiFixture(
@@ -41,7 +41,7 @@ export async function requireSession() {
   )
     return openSharedWorkspace();
   const userId = data?.claims.sub;
-  if (error || !userId) redirect("/login?notice=sign-in");
+  if (error || !userId) redirect(loginPath + "?notice=sign-in");
   const local = allowsLocalDemo(
     process.env.NODE_ENV,
     process.env.FF_LOCAL_DEMO,
@@ -51,13 +51,13 @@ export async function requireSession() {
   const role = request.get("x-ff-local-demo-role");
   const isDemoIdentity = data.claims.app_metadata?.ff_local_demo === true;
   if (isDemoIdentity && (!local || !isDemoRole(role)))
-    redirect("/login?notice=sign-in");
+    redirect(loginPath + "?notice=sign-in");
   if (process.env.NODE_ENV === "production") {
     const ids = (process.env.FF_BETA_USER_IDS ?? "")
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean);
-    if (!ids.includes(userId)) redirect("/login?notice=beta");
+    if (!ids.includes(userId)) redirect(loginPath + "?notice=beta");
   }
   return {
     client,

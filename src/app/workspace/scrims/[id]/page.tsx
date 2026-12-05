@@ -1,3 +1,4 @@
+import { recognitionEnabled } from "@/lib/events/recognition-feature";
 import { BooyahLeaderboard } from "@/components/booyah-leaderboard";
 import { loadRecognition } from "@/lib/events/recognition-data";
 import { ConsolidatedReview } from "./consolidated-review";
@@ -322,10 +323,12 @@ export default async function Scrim({
                 </button>
               </form>
             )}
-          <details className="settings-disclosure">
-            <summary>Review saved screenshot drafts</summary>
-            <div className="mt-3">{consolidated}</div>
-          </details>
+          {recognitionEnabled && (
+            <details className="settings-disclosure">
+              <summary>Review saved screenshot drafts</summary>
+              <div className="mt-3">{consolidated}</div>
+            </details>
+          )}
           <div className="space-y-4">
             {revision?.submitted && (
               <p role="status" className="text-sm text-slate-300">
@@ -342,7 +345,7 @@ export default async function Scrim({
             )}
             <details className="panel" open>
               <summary className="cursor-pointer font-bold">
-                Manual score entry
+                Points Entry
               </summary>
               <div className="mt-3">
                 <MatchEditor
@@ -365,48 +368,50 @@ export default async function Scrim({
                 />
               </div>
             </details>
-            <RecognitionWorkspace
-              key={`${id}-${match}-${version}`}
-              event={id}
-              group={groupId}
-              match={match}
-              matchCount={matchCount}
-              lobbyManagedSeparately
-              strictApproval={event.data.strict_approval}
-              version={version}
-              points={rules.data.placement}
-              multiplier={rules.data.kill_multiplier}
-              {...recognition}
-              matchLineup={extras.lineup.map((player) => ({
-                team_id: player.team_id,
-                player_id: player.player_id,
-                slot: player.slot,
-              }))}
-              previous={roster
-                .filter(
-                  (row) =>
-                    row.selected &&
-                    row.placement !== null &&
-                    row.kills !== null,
-                )
-                .map((row) => ({
-                  team_id: row.id,
-                  placement: row.placement!,
-                  kills: row.kills,
-                  players: extras.lineup.some(
-                    (player) => player.team_id === row.id,
-                  )
-                    ? extras.lineup
-                        .filter((player) => player.team_id === row.id)
-                        .map((player) => ({
-                          id: player.player_id,
-                          name: player.player_name,
-                          kills: player.kills ?? 0,
-                          slot: player.slot,
-                        }))
-                    : null,
+            {recognitionEnabled && (
+              <RecognitionWorkspace
+                key={`${id}-${match}-${version}`}
+                event={id}
+                group={groupId}
+                match={match}
+                matchCount={matchCount}
+                lobbyManagedSeparately
+                strictApproval={event.data.strict_approval}
+                version={version}
+                points={rules.data.placement}
+                multiplier={rules.data.kill_multiplier}
+                {...recognition}
+                matchLineup={extras.lineup.map((player) => ({
+                  team_id: player.team_id,
+                  player_id: player.player_id,
+                  slot: player.slot,
                 }))}
-            />
+                previous={roster
+                  .filter(
+                    (row) =>
+                      row.selected &&
+                      row.placement !== null &&
+                      row.kills !== null,
+                  )
+                  .map((row) => ({
+                    team_id: row.id,
+                    placement: row.placement!,
+                    kills: row.kills,
+                    players: extras.lineup.some(
+                      (player) => player.team_id === row.id,
+                    )
+                      ? extras.lineup
+                          .filter((player) => player.team_id === row.id)
+                          .map((player) => ({
+                            id: player.player_id,
+                            name: player.player_name,
+                            kills: player.kills ?? 0,
+                            slot: player.slot,
+                          }))
+                      : null,
+                  }))}
+              />
+            )}
           </div>
           <details className="panel">
             <summary className="cursor-pointer font-bold">
@@ -430,7 +435,7 @@ export default async function Scrim({
           </details>
         </>
       )}
-      {!isMatch && (
+      {recognitionEnabled && !isMatch && (
         <details className="settings-disclosure">
           <summary>Review saved screenshot drafts</summary>
           <div className="mt-3">{consolidated}</div>
@@ -440,28 +445,30 @@ export default async function Scrim({
   );
   const teamPanel = (
     <>
-      <LayoutReview
-        kind="lobby"
-        lobby={{
-          group: groupId,
-          slots: assignments.data.flatMap(({ slot, team_id }) => {
-            const team = recognition.eventTeams.find(
-              (item) => item.id === team_id,
-            );
-            return team
-              ? [
-                  {
-                    number: slot,
-                    id: team.id,
+      {recognitionEnabled && (
+        <LayoutReview
+          kind="lobby"
+          lobby={{
+            group: groupId,
+            slots: assignments.data.flatMap(({ slot, team_id }) => {
+              const team = recognition.eventTeams.find(
+                (item) => item.id === team_id,
+              );
+              return team
+                ? [
+                    {
+                      number: slot,
+                      id: team.id,
 
-                    name: team.name,
-                    linked: !!team.registered_team_id,
-                  },
-                ]
-              : [];
-          }),
-        }}
-      />
+                      name: team.name,
+                      linked: !!team.registered_team_id,
+                    },
+                  ]
+                : [];
+            }),
+          }}
+        />
+      )}
       <section className="panel">
         <div className="page-header">
           <h2 className="text-lg font-bold">Teams and rosters</h2>

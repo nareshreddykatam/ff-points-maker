@@ -1,10 +1,11 @@
+import { adminLogout } from "../login/actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
-import { activateVersion, saveTemplate, setTemplateGrant } from "./actions";
-import { RevokeGrant } from "./revoke-grant";
+import { activateVersion, saveTemplate, setTemplateGrant } from "../actions";
+import { RevokeGrant } from "../revoke-grant";
 import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
-import { TemplateMappingEditor } from "./template-mapping-editor";
+import { TemplateMappingEditor } from "../template-mapping-editor";
 
 type Template = {
   id: string;
@@ -153,7 +154,7 @@ export default async function Admin({
 }: {
   searchParams: Promise<{ page?: string; notice?: string }>;
 }) {
-  const { client } = await requireSession();
+  const { client } = await requireSession("/admin/login");
   const { page, notice } = await searchParams;
   const candidate = Number(page ?? 1);
   const current =
@@ -197,6 +198,9 @@ export default async function Admin({
       <h1 className="text-4xl font-black tracking-tight">
         Platform administration
       </h1>
+      <form action={adminLogout}>
+        <button className="secondary min-h-11">Sign out</button>
+      </form>
       {isApprovedUiEnabled() && (
         <section
           id="template-review"
