@@ -23,6 +23,11 @@ The manual workflow and dedicated admin login went live from 61ddc3e in Vercel d
 - Regular table mapping can repeat the first row at a chosen interval, preserving existing corrections. The admin Chromium fixture selected MP, copied the field to all 12 rows and rendered the validation sample.
 - Full hosted browser acceptance with an authorised Super Admin and an independent normal organiser is still open, including real upload and publication screenshots. Remaining poster categories, BGMI hosted workflows and advanced event features also remain open.
 
+## Event graphics increment
+
+- Scrims can download a slot list from actual assignments. Team cards and introductions use the chosen event team, saved roster and substitute labels. Team certificates support an organiser-entered achievement. Tournament roadmaps show planned rounds, slots, matches and qualification places. The built-in Warheads graphic uses a three-team podium.
+- Chromium downloaded and visually checked all six paths using isolated event fixtures. The gallery and preview passed at 320, 360, 390, 430, 768 and 1440 pixels. The upload-to-publication test with separate hosted Super Admin and organiser accounts remains open.
+
 ## Games and graphics
 
 - Add a persisted game preset and a capacity strategy across scoring rules, placement validation, slots, tournament grouping, revisions, rankings, import and exports. Verify BGMI scoring conventions and label any preset configurable. Test Free Fire MAX and the 72-to-36-to-12 regression as well as 16-team BGMI events.

@@ -7,6 +7,11 @@ import {
   rankPosterTeams,
   teamLeaderboardMetrics,
 } from "@/lib/posters/team-leaderboards";
+import {
+  roadmapPoster,
+  scrimSlotPoster,
+  teamPosterRoster,
+} from "@/lib/posters/event-graphics";
 import { uuidPattern } from "@/lib/events/input";
 
 export default async function Poster({
@@ -19,6 +24,8 @@ export default async function Poster({
     kind?: string;
     group?: string;
     match?: string;
+    recipient?: string;
+    achievement?: string;
   }>;
 }) {
   const { id } = await params;
@@ -44,6 +51,10 @@ export default async function Poster({
     "qualification",
     "slots",
     "players",
+    "team_cards",
+    "team_intro",
+    "certificate",
+    ...(events.data.kind === "tournament" ? ["roadmap"] : []),
     ...Object.keys(teamLeaderboardMetrics),
   ].includes(options.kind ?? "")
     ? options.kind!
@@ -51,9 +62,18 @@ export default async function Poster({
   const leaderboard = isTeamLeaderboard(kind)
     ? teamLeaderboardMetrics[kind]
     : null;
+  const rosterGraphic = ["team_cards", "team_intro", "certificate"].includes(
+    kind,
+  );
+  const roadmap = kind === "roadmap";
+  const scrimSlots = kind === "slots" && events.data.kind === "scrim";
   const group =
     options.group && uuidPattern.test(options.group) ? options.group : null;
   const match = Number(options.match);
+  const matchScope =
+    group && Number.isSafeInteger(match) && match > 0 ? match : null;
+  const scopedLeaderboard =
+    (leaderboard && kind !== "warheads") || kind === "players";
   const visible = templates.data ?? [];
   const revisions = visible.length
     ? await client
@@ -115,7 +135,14 @@ export default async function Poster({
     ? await client.rpc("poster_payload", {
         target: id,
         template,
-        poster_type: kind === "players" || leaderboard ? "overall" : kind,
+        poster_type:
+          kind === "players" ||
+          leaderboard ||
+          rosterGraphic ||
+          roadmap ||
+          scrimSlots
+            ? "overall"
+            : kind,
         target_group: group,
         match_no:
           !leaderboard && Number.isInteger(match) && match > 0 ? match : null,
@@ -126,11 +153,66 @@ export default async function Poster({
       ? await client.rpc("workspace_standings", {
           target: id,
           target_group: group,
-          match_no: kind === "match" ? match : null,
+          match_no:
+            kind === "match" ? match : scopedLeaderboard ? matchScope : null,
         })
       : null;
+  const roster =
+    output?.data && (rosterGraphic || scrimSlots)
+      ? await client
+          .from("event_teams")
+          .select("id,name,player_tags")
+          .eq("event_id", id)
+          .eq("active", true)
+          .order("name")
+      : null;
+  const recipient =
+    roster?.data?.find((team) => team.id === options.recipient) ??
+    roster?.data?.[0];
+  const achievement =
+    options.achievement?.trim().slice(0, 80) || "Participation";
+  let graphicRows: PosterData["rows"] | null = null;
+  if (roster?.data && rosterGraphic && recipient) {
+    const players =
+      kind === "certificate"
+        ? { data: [], error: null }
+        : await client
+            .from("event_roster_snapshot")
+            .select("team_id,ign,slot,substitute")
+            .eq("event_id", id)
+            .eq("team_id", recipient.id);
+    if (!players.error)
+      graphicRows = teamPosterRoster([recipient], players.data ?? []);
+  }
+  if (roster?.data && scrimSlots) {
+    const slots = await client
+      .from("group_teams")
+      .select("team_id,slot")
+      .eq("event_id", id)
+      .order("slot");
+    if (!slots.error)
+      graphicRows = scrimSlotPoster(roster.data, slots.data ?? []);
+  }
+  if (roadmap && output?.data) {
+    const [rounds, groups] = await Promise.all([
+      client
+        .from("tournament_rounds")
+        .select("id,name,ordinal")
+        .eq("event_id", id),
+      client
+        .from("event_groups")
+        .select("round_id,capacity,match_count,qualifiers")
+        .eq("event_id", id),
+    ]);
+    if (!rounds.error && !groups.error)
+      graphicRows = roadmapPoster(rounds.data ?? [], groups.data ?? []);
+  }
   let data: PosterData | null = null;
-  if (output?.data && !standings?.error) {
+  if (
+    output?.data &&
+    !standings?.error &&
+    (!(rosterGraphic || scrimSlots || roadmap) || graphicRows?.length)
+  ) {
     const raw = output.data;
     const rows = standings?.data ?? raw.rows;
     const progress = standings?.data?.[0];
@@ -179,14 +261,18 @@ export default async function Poster({
       ...(leaderboard && !raw.design.template_path
         ? { design: { accent: leaderboard.accent }, match: undefined }
         : {}),
-      rows: leaderboard
-        ? rankPosterTeams(rows, leaderboard.field)
-        : kind === "slots"
-          ? raw.rows.map((row: PosterData["rows"][number]) => ({
-              ...row,
-              slot_number: row.rank,
-            }))
-          : rows,
+      ...(scopedLeaderboard && matchScope ? { match: matchScope } : {}),
+      achievement_title: kind === "certificate" ? achievement : undefined,
+      rows:
+        graphicRows ??
+        (leaderboard
+          ? rankPosterTeams(rows, leaderboard.field)
+          : kind === "slots"
+            ? raw.rows.map((row: PosterData["rows"][number]) => ({
+                ...row,
+                slot_number: row.rank,
+              }))
+            : rows),
       logos,
       backgroundUrl: await sign(
         leaderboard && !raw.design.template_path
@@ -211,6 +297,7 @@ export default async function Poster({
       const leaders = await client.rpc("player_leaderboard", {
         target: id,
         target_group: group,
+        match_no: matchScope,
       });
       if (!leaders.error)
         data = {
@@ -275,17 +362,61 @@ export default async function Poster({
                 {metric.title}
               </option>
             ))}
-            {(kind === "slots" || events.data.kind === "tournament") && (
-              <option value="slots">Group slots</option>
+            <option value="slots">Slot List</option>
+            <option value="team_cards">Team Cards</option>
+            <option value="team_intro">Team Introduction</option>
+            <option value="certificate">Certificates</option>
+            {events.data.kind === "tournament" && (
+              <option value="roadmap">Tournament Roadmap</option>
             )}
           </select>
         </label>
         {group && <input type="hidden" name="group" value={group} />}
-        {options.match && (
-          <input type="hidden" name="match" value={options.match} />
-        )}
+        {group &&
+          options.match &&
+          (scopedLeaderboard ? (
+            <label>
+              Results scope
+              <select name="match" defaultValue={matchScope ?? ""}>
+                <option value="">All matches</option>
+                {matchScope && (
+                  <option value={matchScope}>Match {matchScope}</option>
+                )}
+              </select>
+            </label>
+          ) : (
+            <input type="hidden" name="match" value={options.match} />
+          ))}
         <button className="secondary">Show templates</button>
       </form>
+      {rosterGraphic && !!roster?.data?.length && (
+        <form className="panel flex flex-wrap items-end gap-3">
+          <input type="hidden" name="kind" value={kind} />
+          {template && <input type="hidden" name="template" value={template} />}
+          <label>
+            {kind === "certificate" ? "Recipient team" : "Team"}
+            <select name="recipient" defaultValue={recipient?.id}>
+              {roster.data.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {kind === "certificate" && (
+            <label>
+              Achievement
+              <input
+                name="achievement"
+                maxLength={80}
+                defaultValue={achievement}
+                required
+              />
+            </label>
+          )}
+          <button className="secondary">Update preview</button>
+        </form>
+      )}
       {["Free Templates", "Custom GFX", "My Templates"].map((section) => {
         const items = gallery.filter((item) => item.gallery === section);
         if (!items.length) return null;
@@ -296,6 +427,9 @@ export default async function Poster({
               {items.map((item) => {
                 const query = new URLSearchParams({ kind, template: item.id });
                 if (group) query.set("group", group);
+                if (recipient) query.set("recipient", recipient.id);
+                if (kind === "certificate")
+                  query.set("achievement", achievement);
                 if (options.match) query.set("match", options.match);
                 return (
                   <Link
@@ -372,7 +506,9 @@ export default async function Poster({
       )}
       {data ? (
         <PosterCanvas
-          key={`${kind}-${template}-${data.version}`}
+          key={[kind, template, data.version, recipient?.id, achievement].join(
+            "-",
+          )}
           data={data}
           kind={kind}
           downloadTarget={template ? { event: id, template } : undefined}

@@ -24,6 +24,8 @@ export type PosterRow = {
   kill_points?: number;
   total_points?: number;
   qualified?: boolean;
+  roster?: string[];
+  tags?: string[];
 };
 export type PosterData = {
   event_name: string;
@@ -32,6 +34,7 @@ export type PosterData = {
   stage?: string;
   event_time?: string;
   provisional?: boolean;
+  achievement_title?: string;
   round?: string;
   group?: string;
   match?: number;
@@ -53,7 +56,11 @@ const title: Record<string, string> = {
   overall: "Overall standings",
   match: "Match results",
   qualification: "Qualification",
-  slots: "Group slots",
+  slots: "Slot List",
+  team_cards: "Team Card",
+  team_intro: "Team Introduction",
+  certificate: "Certificate",
+  roadmap: "Tournament Roadmap",
   players: "Top fraggers",
 };
 
@@ -216,6 +223,7 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
     },
     [customSponsor],
   );
+  const [fontChoice, setFontChoice] = useState("template");
   const [orientation, setOrientation] =
     useState<keyof typeof dimensions>("landscape");
   const [page, setPage] = useState(0);
@@ -225,14 +233,19 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
     typeof data.design.accent === "string" ? data.design.accent : "#bef264",
   );
   const pageSize =
-    orientation === "landscape"
-      ? data.rows.length >= 13 && data.rows.length <= 16
-        ? 16
-        : 12
-      : orientation === "square"
-        ? 16
-        : 22;
-  const pageCount = Math.max(1, Math.ceil(data.rows.length / pageSize));
+    kind === "warheads"
+      ? 3
+      : orientation === "landscape"
+        ? data.rows.length >= 13 && data.rows.length <= 16
+          ? 16
+          : 12
+        : orientation === "square"
+          ? 16
+          : 22;
+  const pageCount =
+    kind === "warheads"
+      ? 1
+      : Math.max(1, Math.ceil(data.rows.length / pageSize));
   const current = Math.min(page, pageCount - 1);
   useEffect(() => {
     let aborted = false;
@@ -254,7 +267,12 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
       element.width = width;
       element.height = height;
       const pad = Math.round(width * 0.06);
-      const font = data.design.font === "Georgia" ? "Georgia" : "system-ui";
+      const font =
+        fontChoice === "template"
+          ? data.design.font === "Georgia"
+            ? "Georgia"
+            : "system-ui"
+          : fontChoice;
       const fg =
         typeof data.design.text === "string" ? data.design.text : "#f4f8f0";
       const bgColor =
@@ -364,130 +382,288 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
       );
       image(logos[0], width - pad - 86, 112, 86, 86);
       image(logos[1], width - pad - 174, 112, 80, 86);
-      const table = width - 2 * pad;
-      const top = 326;
-      const rowHeight = Math.floor((height - top - 118) / (pageSize + 1));
-      const rankX = pad + 20,
-        teamX = pad + table * 0.11;
-      const logoSize = Math.min(rowHeight - 10, 42);
-      const rowFont = Math.min(26, Math.floor(rowHeight * 0.68));
-      const teamW =
-        table *
-          (leaderboard
-            ? 0.6
-            : kind === "slots"
-              ? 0.51
-              : kind === "qualification"
-                ? 0.44
-                : 0.39) -
-        logoSize -
-        24;
-      const headings = leaderboard
-        ? ["MP", leaderboard.label]
-        : kind === "slots"
-          ? ["Group"]
-          : kind === "qualification"
-            ? ["Total", "Status"]
-            : kind === "players"
-              ? ["Matches", "Avg kills", "Kills", "Total kills"]
-              : ["MP", "Booyah", "PP", "KP", "TP"];
-      const offsets = leaderboard
-        ? [0.73, 0.97]
-        : kind === "slots"
-          ? [0.97]
-          : kind === "qualification"
-            ? [0.72, 0.97]
-            : kind === "players"
-              ? [0.62, 0.735, 0.85, 0.97]
-              : [0.53, 0.64, 0.75, 0.86, 0.97];
-      fill(accent, pad, top, table, rowHeight);
-      text(
-        kind === "slots" ? "Slot" : "Rank",
-        rankX,
-        top + rowHeight * 0.7,
-        23,
-        table * 0.09,
-        true,
-        "left",
-        "#101317",
-      );
-      text(
-        "Team",
-        teamX,
-        top + rowHeight * 0.7,
-        23,
-        teamW,
-        true,
-        "left",
-        "#101317",
-      );
-      headings.forEach((heading, i) =>
-        text(
-          heading,
-          pad + table * offsets[i],
-          top + rowHeight * 0.7,
-          23,
-          table * (leaderboard ? 0.24 : 0.18),
-          true,
-          "right",
-          "#101317",
-        ),
-      );
-      rows.forEach((row, index) => {
-        const y = top + (index + 1) * rowHeight;
-        if (index % 2 === 0) {
-          context.globalAlpha = 0.065;
-          fill(fg, pad, y, table, rowHeight);
+      const featured =
+        kind === "team_cards" ||
+        kind === "team_intro" ||
+        kind === "certificate";
+      if (kind === "warheads" && rows.length) {
+        const panel = width - pad * 2;
+        const base = height - 150;
+        const runway = base - 310;
+        const gutter = Math.round(panel * 0.018);
+        const lane = (panel - gutter * 2) / 3;
+        for (const [position, index] of [1, 0, 2].entries()) {
+          const row = rows[index];
+          if (!row) continue;
+          const left = pad + position * (lane + gutter);
+          const center = left + lane / 2;
+          const y = 320 + index * Math.round(runway * 0.09);
+          const colors = ["#fbbf24", "#cbd5e1", "#fdba74"];
+          const tier = colors[index];
+          context.globalAlpha = 0.16;
+          fill(tier, left, y, lane, base - y);
           context.globalAlpha = 1;
+          fill(tier, left, y, lane, 6);
+          text(
+            String(row.rank ?? "—"),
+            center,
+            y + 60,
+            43,
+            lane - 20,
+            true,
+            "center",
+            tier,
+          );
+          const logoSize = Math.min(98, lane * 0.28);
+          image(
+            logos[index + 2],
+            center - logoSize / 2,
+            y + 76,
+            logoSize,
+            logoSize,
+          );
+          text(
+            row.team_name,
+            center,
+            y + 110 + logoSize,
+            Math.min(38, lane * 0.105),
+            lane - 22,
+            true,
+            "center",
+          );
+          text(
+            String(row.total_points ?? 0) + " pts",
+            center,
+            base - 63,
+            40,
+            lane - 25,
+            true,
+            "center",
+            tier,
+          );
+          text(
+            (row.matches_played ?? 0) + " MP · " + (row.booyahs ?? 0) + " wins",
+            center,
+            base - 22,
+            Math.min(22, lane * 0.09),
+            lane - 20,
+            false,
+            "center",
+          );
         }
-        text(
-          String(row.rank ?? "—"),
-          rankX,
-          y + rowHeight * 0.7,
-          rowFont,
-          table * 0.09,
-          true,
-        );
-        image(
-          logos[index + 2],
-          teamX,
-          y + (rowHeight - logoSize) / 2,
-          logoSize,
-          logoSize,
-        );
+      } else if (featured && rows[0]) {
+        const row = rows[0];
+        const panel = width - 2 * pad;
+        const start = 315;
+        const bottom = height - 145;
+        const certificate = kind === "certificate";
+        context.globalAlpha = 0.12;
+        fill(accent, pad, start, panel, bottom - start);
+        context.globalAlpha = 1;
+        fill(accent, pad, start, 7, bottom - start);
+        fill(accent, pad + panel - 7, start, 7, bottom - start);
+        const center = width / 2;
+        const teamLogo = logos[2];
+        const hasLogo = Boolean(teamLogo);
+        const markSize = Math.min(140, (bottom - start) * 0.24);
+        image(teamLogo, center - markSize / 2, start + 30, markSize, markSize);
+        const label = start + (hasLogo ? markSize + 100 : 112);
         text(
           row.team_name,
-          teamX + logoSize + 10,
-          y + rowHeight * 0.7,
-          rowFont,
+          center,
+          label,
+          Math.min(width * 0.065, 82),
+          panel - 78,
+          true,
+          "center",
+        );
+        if (certificate) {
+          fill(accent, center - 55, label + 32, 110, 4);
+          text(
+            data.achievement_title ?? "Participation",
+            center,
+            label + 110,
+            Math.min(46, width * 0.042),
+            panel - 90,
+            true,
+            "center",
+            accent,
+          );
+        } else {
+          const roster = row.roster ?? [];
+          const columns = width >= 1400 ? 2 : 1;
+          const lane = (panel - 100) / columns;
+          const available = bottom - label - 104;
+          const lineHeight = Math.min(
+            65,
+            Math.floor(
+              available / Math.max(1, Math.ceil(roster.length / columns)),
+            ),
+          );
+          if (roster.length) {
+            roster.forEach((name, i) => {
+              const left = pad + 45 + (i % columns) * lane;
+              const y = label + 28 + Math.floor(i / columns) * lineHeight;
+              context.globalAlpha = 0.09;
+              fill(fg, left, y, lane - 15, lineHeight - 4);
+              context.globalAlpha = 1;
+              text(
+                name,
+                left + 14,
+                y + lineHeight * 0.72,
+                Math.min(29, lineHeight * 0.6),
+                lane - 43,
+                true,
+              );
+            });
+          }
+          if (row.tags?.length) {
+            text(
+              row.tags.join("  ·  "),
+              center,
+              bottom - 26,
+              22,
+              panel - 75,
+              false,
+              "center",
+              accent,
+            );
+          }
+        }
+      } else {
+        const table = width - 2 * pad;
+        const top = 326;
+        const rowHeight = Math.floor((height - top - 118) / (pageSize + 1));
+        const rankX = pad + 20,
+          teamX = pad + table * 0.11;
+        const logoSize = Math.min(rowHeight - 10, 42);
+        const rowFont = Math.min(26, Math.floor(rowHeight * 0.68));
+        const teamW =
+          table *
+            (leaderboard
+              ? 0.6
+              : kind === "slots"
+                ? 0.51
+                : kind === "qualification" || kind === "roadmap"
+                  ? 0.32
+                  : 0.39) -
+          logoSize -
+          24;
+        const headings = leaderboard
+          ? ["MP", leaderboard.label]
+          : kind === "slots"
+            ? ["Group"]
+            : kind === "roadmap"
+              ? ["Round format"]
+              : kind === "qualification"
+                ? ["Total", "Status"]
+                : kind === "players"
+                  ? ["Matches", "Avg kills", "Kills", "Total kills"]
+                  : ["MP", "Booyah", "PP", "KP", "TP"];
+        const offsets = leaderboard
+          ? [0.73, 0.97]
+          : kind === "slots" || kind === "roadmap"
+            ? [0.97]
+            : kind === "qualification"
+              ? [0.72, 0.97]
+              : kind === "players"
+                ? [0.62, 0.735, 0.85, 0.97]
+                : [0.53, 0.64, 0.75, 0.86, 0.97];
+        fill(accent, pad, top, table, rowHeight);
+        text(
+          kind === "slots" ? "Slot" : "Rank",
+          rankX,
+          top + rowHeight * 0.7,
+          23,
+          table * 0.09,
+          true,
+          "left",
+          "#101317",
+        );
+        text(
+          kind === "roadmap" ? "Round" : "Team",
+          teamX,
+          top + rowHeight * 0.7,
+          23,
           teamW,
           true,
+          "left",
+          "#101317",
         );
-        const values = leaderboard
-          ? [row.matches_played, row[leaderboard.field]]
-          : kind === "slots"
-            ? [row.context ?? ""]
-            : kind === "qualification"
-              ? [row.total_points, row.qualified ? "Qualified" : "Eliminated"]
-              : [
-                  ...(kind === "players" ? [] : [row.matches_played]),
-                  row.booyahs,
-                  row.placement_points,
-                  row.kill_points,
-                  row.total_points,
-                ];
-        values.forEach((value, i) =>
+        headings.forEach((heading, i) =>
           text(
-            String(value ?? "—"),
+            heading,
             pad + table * offsets[i],
-            y + rowHeight * 0.7,
-            Math.min(25, rowFont),
-            kind === "slots" ? table * 0.36 : table * 0.14,
-            i === values.length - 1,
+            top + rowHeight * 0.7,
+            23,
+            table * (leaderboard ? 0.24 : 0.18),
+            true,
             "right",
+            "#101317",
           ),
         );
-      });
+        rows.forEach((row, index) => {
+          const y = top + (index + 1) * rowHeight;
+          if (index % 2 === 0) {
+            context.globalAlpha = 0.065;
+            fill(fg, pad, y, table, rowHeight);
+            context.globalAlpha = 1;
+          }
+          text(
+            String(row.rank ?? "—"),
+            rankX,
+            y + rowHeight * 0.7,
+            rowFont,
+            table * 0.09,
+            true,
+          );
+          image(
+            logos[index + 2],
+            teamX,
+            y + (rowHeight - logoSize) / 2,
+            logoSize,
+            logoSize,
+          );
+          text(
+            kind === "players" && row.context
+              ? row.team_name + " · " + row.context
+              : row.team_name,
+            teamX + logoSize + 10,
+            y + rowHeight * 0.7,
+            rowFont,
+            teamW,
+            true,
+          );
+          const values = leaderboard
+            ? [row.matches_played, row[leaderboard.field]]
+            : kind === "slots" || kind === "roadmap"
+              ? [row.context ?? ""]
+              : kind === "qualification"
+                ? [row.total_points, row.qualified ? "Qualified" : "Eliminated"]
+                : [
+                    ...(kind === "players" ? [] : [row.matches_played]),
+                    row.booyahs,
+                    row.placement_points,
+                    row.kill_points,
+                    row.total_points,
+                  ];
+          values.forEach((value, i) =>
+            text(
+              String(value ?? "—"),
+              pad + table * offsets[i],
+              y + rowHeight * 0.7,
+              Math.min(25, rowFont),
+              kind === "roadmap"
+                ? table * 0.53
+                : kind === "slots"
+                  ? table * 0.36
+                  : table * 0.14,
+              i === values.length - 1,
+              "right",
+            ),
+          );
+        });
+      }
       text(
         `FF POINTS MAKER   ·   ${current + 1} / ${pageCount}`,
         pad,
@@ -528,6 +704,7 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
     kind,
     leaderboard,
     orientation,
+    fontChoice,
     pageCount,
     pageSize,
     displayTitle,
@@ -621,6 +798,20 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
                 setDisplayTitle(e.target.value);
               }}
             />
+          </label>
+          <label>
+            Typeface
+            <select
+              value={fontChoice}
+              onChange={(event) => {
+                setReady(false);
+                setFontChoice(event.target.value);
+              }}
+            >
+              <option value="template">Template font</option>
+              <option value="system-ui">Sans serif</option>
+              <option value="Georgia">Serif</option>
+            </select>
           </label>
           <label>
             Background image
