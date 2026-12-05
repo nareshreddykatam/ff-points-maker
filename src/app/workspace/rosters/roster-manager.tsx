@@ -6,6 +6,7 @@ import {
   parseCsv,
   type RosterTeam,
 } from "@/lib/events/roster-import";
+import { decodeTeamCards, encodeTeamCards } from "@/lib/events/team-card-file";
 import { moveRosterPlayer, saveRosters } from "./actions";
 
 const blank = () => ({
@@ -46,6 +47,31 @@ export function RosterManager({
       setMessage("Roster save failed.");
     } finally {
       setBusy(false);
+    }
+  }
+  function downloadCard(team: RosterTeam) {
+    setMessage("");
+    try {
+      const url = URL.createObjectURL(
+        new Blob([encodeTeamCards([team])], { type: "application/json" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download =
+        "ffpm-team-" +
+        (team.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "card") +
+        ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not export this team card.",
+      );
     }
   }
   return (
@@ -94,6 +120,13 @@ export function RosterManager({
                   Edit roster
                 </button>
               </div>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => downloadCard(team)}
+              >
+                Export team card
+              </button>
               <ul className="text-sm text-slate-300">
                 {team.players.map((p, i) => (
                   <li key={i}>
@@ -299,7 +332,7 @@ export function RosterManager({
         </form>
         <details className="border-t border-slate-800 pt-3">
           <summary className="cursor-pointer font-bold">
-            Import Excel or CSV
+            Import team cards, Excel or CSV
           </summary>
           <p className="my-3 text-sm text-slate-400">
             Use headers Team, Tag, IGN, UID, Substitute and Aliases. Importing
@@ -310,7 +343,7 @@ export function RosterManager({
             Roster workbook
             <input
               type="file"
-              accept=".csv,.xlsx"
+              accept=".json,.csv,.xlsx"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
@@ -319,7 +352,12 @@ export function RosterManager({
                 try {
                   if (file.size > 2097152)
                     throw new Error("Use a workbook up to 2 MB.");
-                  const rows = file.name.toLowerCase().endsWith(".csv")
+                  const name = file.name.toLowerCase();
+                  if (name.endsWith(".json")) {
+                    setImported(decodeTeamCards(await file.text()));
+                    return;
+                  }
+                  const rows = name.endsWith(".csv")
                     ? parseCsv(await file.text())
                     : await (
                         await import("read-excel-file/browser")

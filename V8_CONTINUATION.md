@@ -33,7 +33,8 @@ The manual workflow and dedicated admin login went live from 61ddc3e in Vercel d
 - Add a persisted game preset and a capacity strategy across scoring rules, placement validation, slots, tournament grouping, revisions, rankings, import and exports. Verify BGMI scoring conventions and label any preset configurable. Test Free Fire MAX and the 72-to-36-to-12 regression as well as 16-team BGMI events.
 - Top Teams / Warheads, Highest Kill Teams and Highest Placement Points Teams now render from authorised overall standings, with a built-in layout, accent controls and HD PNG export. Chromium downloaded and visually verified all three in a synthetic fixture at 390px. Ranking uses total points, raw kills or placement points respectively, preserving official standings order for ties.
 - Complete the remaining Graphics Studio categories and enhancements in the V8 specification with scoped match or stage data, correct ranking by raw kills or placement points, native-resolution downloads, original layouts and template approval tests.
-- Finish reusable team cards and introduction graphics, certificate selection and bulk export, portable import/export, source-preserving event merges, registration approval and audited score adjustments.
+- Reusable registered team cards now export to versioned JSON and can be imported through the existing roster confirmation flow. Chromium verified the file round trip into the import preview. Event portability, certificate bulk export, source-preserving event merges, registration approval and audited score adjustments remain open.
+- Hosted BGMI still needs coordinated changes to the 12-team capacity, slot, placement and scoring-rule constraints plus the affected creation, scoring and qualification workflows.
 
 ## Admin and release
 
