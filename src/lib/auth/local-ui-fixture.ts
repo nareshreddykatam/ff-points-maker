@@ -45,6 +45,18 @@ type FixtureRow = {
   players: { id?: string; name: string; kills: number; slot: number }[] | null;
 };
 type FixtureState = {
+  poster_templates?: {
+    id: string;
+    name: string;
+    owner_organisation_id?: string;
+    version: number;
+    published: boolean;
+  }[];
+  poster_template_versions?: {
+    template_id: string;
+    version: number;
+    design: Record<string, unknown>;
+  }[];
   tournament_rounds?: {
     id: string;
     event_id: string;
@@ -385,7 +397,13 @@ class FixtureQuery implements PromiseLike<{ data: any; error: any }> {
   }
   private rowsForTable(): any[] {
     const db = state();
-    if (this.table === "poster_templates") return templateList;
+    if (this.table === "poster_templates")
+      return [
+        ...templateList.map((template) => ({ ...template, published: true })),
+        ...(db.poster_templates ?? []),
+      ];
+    if (this.table === "poster_template_versions")
+      return db.poster_template_versions ?? [];
     if (this.table === "scoring_rules") {
       return db.events.flatMap((event) => {
         const rules = db.scoring.get(event.id);
@@ -927,7 +945,9 @@ async function rpc(name: string, args: any) {
         args.target_group,
         args.poster_type === "match" ? args.match_no : null,
       ).map((row) => ({ ...row, context: "", qualified: false })),
-      design: {
+      design: db.poster_template_versions?.find(
+        (version) => version.template_id === args.template,
+      )?.design ?? {
         style: "competitive",
         accent: "#bef264",
         background: "#121714",

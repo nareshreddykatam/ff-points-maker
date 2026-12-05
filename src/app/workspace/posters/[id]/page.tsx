@@ -31,13 +31,13 @@ export default async function Poster({
       .select("name,kind,organiser_name,stage_name,event_time_ist")
       .eq("id", id)
       .maybeSingle(),
-    client.from("poster_templates").select("id,name,version").order("name"),
+    client
+      .from("poster_templates")
+      .select("id,name,version,owner_organisation_id")
+      .eq("published", true)
+      .order("name"),
   ]);
   if (!events.data) notFound();
-  const template =
-    options.template && uuidPattern.test(options.template)
-      ? options.template
-      : templates.data?.[0]?.id;
   const kind = [
     "overall",
     "match",
@@ -54,6 +54,63 @@ export default async function Poster({
   const group =
     options.group && uuidPattern.test(options.group) ? options.group : null;
   const match = Number(options.match);
+  const visible = templates.data ?? [];
+  const revisions = visible.length
+    ? await client
+        .from("poster_template_versions")
+        .select("template_id,version,design")
+        .in(
+          "template_id",
+          visible.map((item) => item.id),
+        )
+    : null;
+  const gallery = await Promise.all(
+    visible.flatMap((item) => {
+      const revision = revisions?.data?.find(
+        (row) => row.template_id === item.id && row.version === item.version,
+      );
+      const design = revision?.design;
+      const custom = typeof design?.template_path === "string";
+      if (
+        (custom || item.owner_organisation_id) &&
+        design?.category &&
+        design.category !== kind
+      )
+        return [];
+      if (
+        design?.global_gfx?.game &&
+        !["any", "free-fire"].includes(design.global_gfx.game)
+      )
+        return [];
+      return [
+        (async () => ({
+          ...item,
+          gallery: item.owner_organisation_id
+            ? "My Templates"
+            : custom
+              ? "Custom GFX"
+              : "Free Templates",
+          color:
+            typeof design?.accent === "string" &&
+            /^#[a-f0-9]{6}$/i.test(design.accent)
+              ? design.accent
+              : "#ff7a1a",
+          thumbnail: custom
+            ? (
+                await client.storage
+                  .from("restricted-template-assets")
+                  .createSignedUrl(design.template_path, 180)
+              ).data?.signedUrl
+            : undefined,
+          capacity: design?.global_gfx?.capacity,
+        }))(),
+      ];
+    }),
+  );
+  const template =
+    gallery.find((item) => item.id === options.template)?.id ??
+    gallery.find((item) => item.gallery === "Free Templates")?.id ??
+    gallery[0]?.id;
   const output = template
     ? await client.rpc("poster_payload", {
         target: id,
@@ -119,7 +176,7 @@ export default async function Poster({
       stage: events.data.stage_name,
       event_time: events.data.event_time_ist,
       provisional,
-      ...(leaderboard
+      ...(leaderboard && !raw.design.template_path
         ? { design: { accent: leaderboard.accent }, match: undefined }
         : {}),
       rows: leaderboard
@@ -132,15 +189,21 @@ export default async function Poster({
           : rows,
       logos,
       backgroundUrl: await sign(
-        leaderboard ? undefined : raw.design.background_path,
+        leaderboard && !raw.design.template_path
+          ? undefined
+          : raw.design.background_path,
         "restricted-template-assets",
       ),
       sponsorUrl: await sign(
-        leaderboard ? undefined : raw.design.sponsor_path,
+        leaderboard && !raw.design.template_path
+          ? undefined
+          : raw.design.sponsor_path,
         "restricted-template-assets",
       ),
       templateUrl: await sign(
-        leaderboard ? undefined : raw.design.template_path,
+        leaderboard && !raw.design.template_path
+          ? undefined
+          : raw.design.template_path,
         "restricted-template-assets",
       ),
     };
@@ -166,6 +229,9 @@ export default async function Poster({
               team_id: player.player_id,
               team_name: player.player_name,
               context: player.team_name,
+              player_name: player.player_name,
+              player_kills: player.kills,
+              matches_played: player.matches,
               booyahs: player.matches,
               placement_points: player.average,
               kill_points: player.kills,
@@ -218,20 +284,70 @@ export default async function Poster({
         {options.match && (
           <input type="hidden" name="match" value={options.match} />
         )}
-        <label>
-          {leaderboard
-            ? "Base template (built-in leaderboard layout)"
-            : "Template"}
-          <select name="template" defaultValue={template}>
-            {templates.data?.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · v{item.version}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="secondary">Update preview</button>
+        <button className="secondary">Show templates</button>
       </form>
+      {["Free Templates", "Custom GFX", "My Templates"].map((section) => {
+        const items = gallery.filter((item) => item.gallery === section);
+        if (!items.length) return null;
+        return (
+          <section className="panel min-w-0 space-y-3" key={section}>
+            <h2 className="text-base font-bold">{section}</h2>
+            <div className="flex min-w-0 gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-3 lg:grid-cols-4">
+              {items.map((item) => {
+                const query = new URLSearchParams({ kind, template: item.id });
+                if (group) query.set("group", group);
+                if (options.match) query.set("match", options.match);
+                return (
+                  <Link
+                    className="w-36 shrink-0 overflow-hidden rounded-xl border border-[var(--ff-border)] md:w-auto aria-[current=true]:border-orange-400"
+                    key={item.id}
+                    aria-current={template === item.id ? "true" : undefined}
+                    href={"/workspace/posters/" + id + "?" + query.toString()}
+                  >
+                    {item.thumbnail ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- private expiring preview URL
+                      <img
+                        alt=""
+                        src={item.thumbnail}
+                        loading="lazy"
+                        className="aspect-video w-full bg-slate-950 object-contain"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="grid aspect-video place-items-center bg-slate-950"
+                      >
+                        <div
+                          className="grid w-3/4 gap-2"
+                          style={{ color: item.color }}
+                        >
+                          <span className="h-1 w-full bg-current"></span>
+                          {[1, 2, 3].map((line) => (
+                            <span
+                              className="h-1 w-full bg-current opacity-40"
+                              key={line}
+                            ></span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="p-3">
+                      <p className="break-words text-sm font-bold">
+                        {item.name}
+                      </p>
+                      {item.capacity && (
+                        <p className="text-xs text-slate-400">
+                          {item.capacity} teams
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
       {data?.provisional && (
         <p role="status">
           Provisional standings · {standings?.data?.[0]?.matches_completed}/

@@ -3,7 +3,12 @@ import { adminLogout } from "../login/actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
-import { activateVersion, saveTemplate, setTemplateGrant } from "../actions";
+import {
+  activateVersion,
+  saveTemplate,
+  setTemplateGrant,
+  unpublishGlobalGfx,
+} from "../actions";
 import { RevokeGrant } from "../revoke-grant";
 import { isApprovedUiEnabled } from "@/lib/ui/feature-flags";
 import { TemplateMappingEditor } from "../template-mapping-editor";
@@ -14,7 +19,11 @@ type Template = {
   visibility: string;
   published: boolean;
   version: number;
-  design: Record<string, string | undefined> & { mapping?: unknown };
+  design: Record<string, string | undefined> & {
+    mapping?: unknown;
+    mapping_reviewed?: boolean;
+    global_gfx?: { game: string; capacity: number };
+  };
   grants: { id: string; email: string }[];
   versions: number[];
   owner_organisation_id?: string | null;
@@ -114,6 +123,42 @@ function TemplateFields({
           Published
         </label>
       )}
+      {!template && (
+        <label className="sm:col-span-2">
+          Original GFX artwork
+          <input
+            name="template_image"
+            type="file"
+            accept="image/png,image/jpeg"
+          />
+        </label>
+      )}
+      {!template?.owner_organisation_id && (
+        <>
+          <label>
+            Supported game
+            <select
+              name="game"
+              defaultValue={template?.design.global_gfx?.game ?? "any"}
+            >
+              <option value="any">Any supported game</option>
+              <option value="free-fire">Free Fire</option>
+              <option value="free-fire-max">Free Fire MAX</option>
+              <option value="bgmi">BGMI</option>
+            </select>
+          </label>
+          <label>
+            Team capacity
+            <input
+              type="number"
+              name="capacity"
+              min={1}
+              max={100}
+              defaultValue={template?.design.global_gfx?.capacity ?? 12}
+            />
+          </label>
+        </>
+      )}
       {template &&
         ["template", "background", "sponsor"].map((key) => (
           <div key={key} className="space-y-2">
@@ -186,6 +231,20 @@ export async function PlatformAdmin({
     ...meta.get(template.id),
   }));
   const displayTemplates = allTemplates.filter((template) => {
+    if (template.design.global_gfx) {
+      if (status === "published") return template.published;
+      if (status === "disabled")
+        return !template.published && template.design.mapping_reviewed;
+      if (status === "pending")
+        return (
+          !template.published &&
+          !!template.design.mapping &&
+          !template.design.mapping_reviewed
+        );
+      if (status === "draft")
+        return !template.published && !template.design.mapping;
+      return true;
+    }
     if (status === "pending")
       return template.review_status === "pending_review";
     if (status === "published") return template.published;
@@ -250,9 +309,9 @@ export async function PlatformAdmin({
           className="panel grid gap-4"
           action={saveTemplate.bind(null, null)}
         >
-          <h2 className="text-xl font-bold">Create GFX draft</h2>
+          <h2 className="text-xl font-bold">Upload GFX</h2>
           <TemplateFields />
-          <button className="action justify-self-start">Create draft</button>
+          <button className="action justify-self-start">Upload GFX</button>
         </form>
         <section id="templates" className="panel space-y-4">
           <h2 className="text-xl font-bold">GFX Templates</h2>
@@ -263,8 +322,15 @@ export async function PlatformAdmin({
             >
               <summary className="cursor-pointer font-bold">
                 {template.name} ·{" "}
-                {template.review_status ??
-                  (template.published ? "Published" : "Draft")}{" "}
+                {template.published
+                  ? "Published"
+                  : template.design.global_gfx
+                    ? template.design.mapping_reviewed
+                      ? "Verified · Unpublished"
+                      : template.design.mapping
+                        ? "Pending verification"
+                        : "Draft"
+                    : (template.review_status ?? "Draft")}{" "}
                 · v{template.version}
               </summary>
               <div className="mt-4 space-y-4">
@@ -304,6 +370,11 @@ export async function PlatformAdmin({
                       : "Save template"}
                   </button>
                 </form>
+                {template.published && template.design.global_gfx && (
+                  <form action={unpublishGlobalGfx.bind(null, template.id)}>
+                    <button className="secondary">Unpublish</button>
+                  </form>
+                )}
                 {template.versions.length > 1 && (
                   <form
                     className="flex flex-wrap items-end gap-3"

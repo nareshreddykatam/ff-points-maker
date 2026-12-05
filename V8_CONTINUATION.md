@@ -16,6 +16,12 @@ The manual workflow and dedicated admin login went live from 61ddc3e in Vercel d
 - The organiser can export the same standings as PNG, Excel or CSV. Chromium verified the one-result, zero-result and varied MP examples at six viewport widths.
 - GFX Templates has a dedicated platform route and uses the existing private artwork, mapping and versioning controls. Full global-upload verification, a category thumbnail gallery and hosted BGMI capacity remain open.
 
+## Global GFX increment
+
+- Migration 20261205125748 protects global draft and superseded artwork, checks explicit Super Admin publication, and requires reviewed mapped fields for each score row. The hosted rollback test exercises publication, explicit-role checks, active-version reads and unpublishing.
+- The admin form accepts original PNG/JPEG artwork and creates a private draft on upload or replacement. The visual gallery uses published category-matched versions and short-lived artwork URLs. Chromium verified six viewport widths and visually inspected a 1920 × 1080 mapped fixture with all 12 teams and distinct MP values.
+- Full hosted browser acceptance with an authorised Super Admin and an independent normal organiser is still open, including real upload and publication screenshots. Remaining poster categories, BGMI hosted workflows and advanced event features also remain open.
+
 ## Games and graphics
 
 - Add a persisted game preset and a capacity strategy across scoring rules, placement validation, slots, tournament grouping, revisions, rankings, import and exports. Verify BGMI scoring conventions and label any preset configurable. Test Free Fire MAX and the 72-to-36-to-12 regression as well as 16-team BGMI events.
