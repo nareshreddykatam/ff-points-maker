@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  isTeamLeaderboard,
+  teamLeaderboardMetrics,
+} from "@/lib/posters/team-leaderboards";
 import { useEffect, useRef, useState } from "react";
 import {
   isPosterMappingV2,
@@ -185,6 +189,9 @@ function MappedPosterCanvas({
 }
 
 function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
+  const leaderboard = isTeamLeaderboard(kind)
+    ? teamLeaderboardMetrics[kind]
+    : null;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState<Blob | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -309,7 +316,7 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
         6,
       );
       text(
-        title[kind] ?? "Results",
+        leaderboard?.title ?? title[kind] ?? "Results",
         pad,
         130,
         36,
@@ -350,11 +357,18 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
       const logoSize = Math.min(rowHeight - 10, 42);
       const teamW =
         table *
-          (kind === "slots" ? 0.51 : kind === "qualification" ? 0.44 : 0.39) -
+          (leaderboard
+            ? 0.6
+            : kind === "slots"
+              ? 0.51
+              : kind === "qualification"
+                ? 0.44
+                : 0.39) -
         logoSize -
         24;
-      const headings =
-        kind === "slots"
+      const headings = leaderboard
+        ? [leaderboard.label]
+        : kind === "slots"
           ? ["Group"]
           : kind === "qualification"
             ? ["Total", "Status"]
@@ -362,7 +376,7 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
               ? ["Matches", "Avg kills", "Kills", "Total kills"]
               : ["Booyah", "Place Pts", "Kill Pts", "Total"];
       const offsets =
-        kind === "slots"
+        leaderboard || kind === "slots"
           ? [0.97]
           : kind === "qualification"
             ? [0.72, 0.97]
@@ -394,7 +408,7 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
           pad + table * offsets[i],
           top + rowHeight * 0.7,
           23,
-          table * 0.18,
+          table * (leaderboard ? 0.24 : 0.18),
           true,
           "right",
           "#101317",
@@ -430,8 +444,9 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
           teamW,
           true,
         );
-        const values =
-          kind === "slots"
+        const values = leaderboard
+          ? [row[leaderboard.field]]
+          : kind === "slots"
             ? [row.context ?? ""]
             : kind === "qualification"
               ? [row.total_points, row.qualified ? "Qualified" : "Eliminated"]
@@ -491,6 +506,7 @@ function LegacyPosterCanvas({ data, kind, downloadTarget }: PosterCanvasProps) {
     current,
     data,
     kind,
+    leaderboard,
     orientation,
     pageCount,
     pageSize,

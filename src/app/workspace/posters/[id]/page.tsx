@@ -2,6 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PosterCanvas, type PosterData } from "@/components/poster-canvas";
 import { requireSession } from "@/lib/auth/session";
+import {
+  isTeamLeaderboard,
+  rankPosterTeams,
+  teamLeaderboardMetrics,
+} from "@/lib/posters/team-leaderboards";
 import { uuidPattern } from "@/lib/events/input";
 
 export default async function Poster({
@@ -35,9 +40,13 @@ export default async function Poster({
     "qualification",
     "slots",
     "players",
+    ...Object.keys(teamLeaderboardMetrics),
   ].includes(options.kind ?? "")
     ? options.kind!
     : "overall";
+  const leaderboard = isTeamLeaderboard(kind)
+    ? teamLeaderboardMetrics[kind]
+    : null;
   const group =
     options.group && uuidPattern.test(options.group) ? options.group : null;
   const match = Number(options.match);
@@ -45,9 +54,10 @@ export default async function Poster({
     ? await client.rpc("poster_payload", {
         target: id,
         template,
-        poster_type: kind === "players" ? "overall" : kind,
+        poster_type: kind === "players" || leaderboard ? "overall" : kind,
         target_group: group,
-        match_no: Number.isInteger(match) && match > 0 ? match : null,
+        match_no:
+          !leaderboard && Number.isInteger(match) && match > 0 ? match : null,
       })
     : null;
   let data: PosterData | null = null;
@@ -87,8 +97,12 @@ export default async function Poster({
     );
     data = {
       ...raw,
-      rows:
-        kind === "slots"
+      ...(leaderboard
+        ? { design: { accent: leaderboard.accent }, match: undefined }
+        : {}),
+      rows: leaderboard
+        ? rankPosterTeams(raw.rows, leaderboard.field)
+        : kind === "slots"
           ? raw.rows.map((row: PosterData["rows"][number]) => ({
               ...row,
               slot_number: row.rank,
@@ -96,15 +110,15 @@ export default async function Poster({
           : raw.rows,
       logos,
       backgroundUrl: await sign(
-        raw.design.background_path,
+        leaderboard ? undefined : raw.design.background_path,
         "restricted-template-assets",
       ),
       sponsorUrl: await sign(
-        raw.design.sponsor_path,
+        leaderboard ? undefined : raw.design.sponsor_path,
         "restricted-template-assets",
       ),
       templateUrl: await sign(
-        raw.design.template_path,
+        leaderboard ? undefined : raw.design.template_path,
         "restricted-template-assets",
       ),
     };
@@ -164,6 +178,11 @@ export default async function Poster({
               <option value="qualification">Qualification</option>
             )}
             <option value="players">Top Fraggers</option>
+            {Object.entries(teamLeaderboardMetrics).map(([value, metric]) => (
+              <option key={value} value={value}>
+                {metric.title}
+              </option>
+            ))}
             {(kind === "slots" || events.data.kind === "tournament") && (
               <option value="slots">Group slots</option>
             )}
@@ -174,7 +193,9 @@ export default async function Poster({
           <input type="hidden" name="match" value={options.match} />
         )}
         <label>
-          Template
+          {leaderboard
+            ? "Base template (built-in leaderboard layout)"
+            : "Template"}
           <select name="template" defaultValue={template}>
             {templates.data?.map((item) => (
               <option key={item.id} value={item.id}>
@@ -187,7 +208,7 @@ export default async function Poster({
       </form>
       {data ? (
         <PosterCanvas
-          key={`${template}-${data.version}`}
+          key={`${kind}-${template}-${data.version}`}
           data={data}
           kind={kind}
           downloadTarget={template ? { event: id, template } : undefined}

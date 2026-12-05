@@ -1,6 +1,6 @@
 # V8 continuation checklist
 
-Production application code remains on 1167401. The V8 branch builds locally. Chromium verified the local fixture at 390px with 12 teams and six matches, no date or time, tag search after refresh, a saved incomplete match, final nine played and three absent, zero kills and two End SS references retained after refresh. No recognition controls or mandatory reason field were visible in that fixture. The same persistence primitives passed hosted rollback tests independently. The existing Supabase project has additive migrations 20261205000100, 20261205000200 and 20261205000300. Keep the current production code live until the V8 acceptance checks pass.
+The manual workflow and dedicated admin login went live from 61ddc3e in Vercel deployment dpl_JzZoz5366vGFLoQ26HhHvPSRKZsH. The V8 branch builds locally. Chromium verified the local fixture at 390px with 12 teams and six matches, no date or time, tag search after refresh, a saved incomplete match, final nine played and three absent, zero kills and two End SS references retained after refresh. No recognition controls or mandatory reason field were visible in that fixture. The same persistence primitives passed hosted rollback tests independently. The existing Supabase project has additive migrations 20261205000100, 20261205000200 and 20261205000300. No further migrations were needed for that release.
 
 ## Manual workflow
 
@@ -13,11 +13,12 @@ Production application code remains on 1167401. The V8 branch builds locally. Ch
 ## Games and graphics
 
 - Add a persisted game preset and a capacity strategy across scoring rules, placement validation, slots, tournament grouping, revisions, rankings, import and exports. Verify BGMI scoring conventions and label any preset configurable. Test Free Fire MAX and the 72-to-36-to-12 regression as well as 16-team BGMI events.
-- Complete all 12 Graphics Studio categories in the V8 specification with scoped match or stage data, correct ranking by raw kills or placement points, native-resolution downloads, original layouts and template approval tests.
+- Top Teams / Warheads, Highest Kill Teams and Highest Placement Points Teams now render from authorised overall standings, with a built-in layout, accent controls and HD PNG export. Chromium downloaded and visually verified all three in a synthetic fixture at 390px. Ranking uses total points, raw kills or placement points respectively, preserving official standings order for ties.
+- Complete the remaining Graphics Studio categories and enhancements in the V8 specification with scoped match or stage data, correct ranking by raw kills or placement points, native-resolution downloads, original layouts and template approval tests.
 - Finish reusable team cards and introduction graphics, certificate selection and bulk export, portable import/export, source-preserving event merges, registration approval and audited score adjustments.
 
 ## Admin and release
 
-- Existing Super Admin recovery-token authentication, dashboard and sign-out passed against hosted Auth. The password form rejected an ordinary account. The exact production callback is allowlisted. Verify existing-owner password sign-in and email delivery and completion before promotion.
+- Existing Super Admin recovery-token authentication, dashboard and sign-out passed against hosted Auth. The password form rejected an ordinary account. The exact production callback is allowlisted. A temporary hosted Auth account verified password login, explicit Super Admin role enforcement and logout. Its role and account were removed. Admin login was checked at 320, 360, 390, 430, 768 and 1440px. Existing-owner password and email delivery remain unverified. The owner account and password were preserved.
 - Run the full V8 acceptance matrix, security checks and mobile viewport checks. Collect browser screenshots and actual downloaded graphics. Recheck that the ordinary production UI makes no recognition asset requests.
-- Commit and push the completed release, promote it on the existing Vercel project and verify production. No release of this partial branch is recorded.
+- The production alias was confirmed on the manual release. Workspace and admin password login returned 200, anonymous admin access redirected to login, and the recognition route returned 404. Hosted rollback suites passed for 72-team qualification, tournaments, scrims, platform admin and organiser templates.
