@@ -923,13 +923,24 @@ async function rpc(name: string, args: any) {
       users: [],
       organisations: [],
       activity: [],
-      templates: templateList.map((t) => ({
-        ...t,
-        published: false,
-        design: { style: t.slug },
-        grants: [],
-        versions: [1],
-      })),
+      templates: [
+        ...templateList.map((t) => ({
+          ...t,
+          published: false,
+          design: { style: t.slug },
+          grants: [],
+          versions: [1],
+        })),
+        ...(db.poster_templates ?? []).map((t) => ({
+          ...t,
+          design:
+            db.poster_template_versions?.find(
+              (v) => v.template_id === t.id && v.version === t.version,
+            )?.design ?? {},
+          grants: [],
+          versions: [t.version],
+        })),
+      ],
     });
   if (name === "poster_payload") {
     const event = db.events.find((e) => e.id === args.target);

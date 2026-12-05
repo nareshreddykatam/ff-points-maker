@@ -1,5 +1,6 @@
 "use client";
 
+import { repeatFirstTableRow } from "@/lib/posters/repeat-table-row";
 import { useMemo, useRef, useState } from "react";
 import {
   posterFields,
@@ -32,6 +33,8 @@ export function TemplateMappingEditor({
   const [mapping, setMapping] = useState(parseInitial(initialMapping));
   const [field, setField] = useState<PosterFieldV2>("team_name");
   const [source, setSource] = useState<"row" | "event">("row");
+  const [rowSpacing, setRowSpacing] = useState("");
+  const [repeatError, setRepeatError] = useState("");
   const [rowIndex, setRowIndex] = useState(0);
   const [color, setColor] = useState("#ffffff");
   const [sampleUrl, setSampleUrl] = useState("");
@@ -188,11 +191,13 @@ export function TemplateMappingEditor({
         <label>
           Field
           <select
-            value={field === "matches_played" ? "Matches Played (MP)" : field}
+            value={field}
             onChange={(e) => setField(e.target.value as PosterFieldV2)}
           >
             {posterFields.map((item) => (
-              <option key={item}>{item}</option>
+              <option key={item} value={item}>
+                {item === "matches_played" ? "Matches Played (MP)" : item}
+              </option>
             ))}
           </select>
         </label>
@@ -232,6 +237,47 @@ export function TemplateMappingEditor({
           />
         </label>
       </div>
+      {imageUrl &&
+        (mapping.layout === "table" || mapping.layout === "slot_list") && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label>
+              Row spacing (% of image height)
+              <input
+                type="number"
+                value={rowSpacing}
+                min="0.01"
+                max="100"
+                step="any"
+                onChange={(event) => setRowSpacing(event.target.value)}
+              />
+            </label>
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => {
+                try {
+                  const next = repeatFirstTableRow(
+                    mapping,
+                    Number(rowSpacing) / 100,
+                  );
+                  const issue = validatePosterMappingV2(next);
+                  if (issue) throw new Error(issue);
+                  setMapping(next);
+                  setRepeatError("");
+                } catch (error) {
+                  setRepeatError(
+                    error instanceof Error
+                      ? error.message
+                      : "Could not repeat rows.",
+                  );
+                }
+              }}
+            >
+              Repeat first row
+            </button>
+            {repeatError && <p role="alert">{repeatError}</p>}
+          </div>
+        )}
       {imageUrl ? (
         <div className="max-h-[65vh] overflow-auto rounded border border-slate-700 bg-black">
           <div className="relative mx-auto w-fit max-w-full">

@@ -20,6 +20,7 @@ The manual workflow and dedicated admin login went live from 61ddc3e in Vercel d
 
 - Migration 20261205125748 protects global draft and superseded artwork, checks explicit Super Admin publication, and requires reviewed mapped fields for each score row. The hosted rollback test exercises publication, explicit-role checks, active-version reads and unpublishing.
 - The admin form accepts original PNG/JPEG artwork and creates a private draft on upload or replacement. The visual gallery uses published category-matched versions and short-lived artwork URLs. Chromium verified six viewport widths and visually inspected a 1920 × 1080 mapped fixture with all 12 teams and distinct MP values.
+- Regular table mapping can repeat the first row at a chosen interval, preserving existing corrections. The admin Chromium fixture selected MP, copied the field to all 12 rows and rendered the validation sample.
 - Full hosted browser acceptance with an authorised Super Admin and an independent normal organiser is still open, including real upload and publication screenshots. Remaining poster categories, BGMI hosted workflows and advanced event features also remain open.
 
 ## Games and graphics
